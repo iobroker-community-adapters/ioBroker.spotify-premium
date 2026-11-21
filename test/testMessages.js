@@ -5,11 +5,15 @@ const {
     buildSearchQuery,
     cleanDeviceId,
     findDevice,
+    mediaRequest,
     messageError,
     normalizeDevices,
     normalizeSearchResult,
     parseSpotifyUri,
     playBody,
+    playersOf,
+    playlistItems,
+    playShuffle,
     searchParams,
     searchTypes,
     spotifyError,
@@ -27,6 +31,12 @@ describe('messages: search', () => {
         // a colon in a value would start another filter
         expect(buildSearchQuery({ track: 'Live: 1975' })).to.equal('track:Live 1975');
         expect(buildSearchQuery({ year: 1975 })).to.equal('year:1975');
+        // title is the name of the shared catalog (media.search) for track
+        expect(buildSearchQuery({ title: 'Bohemian Rhapsody', artist: 'Queen' })).to.equal(
+            'track:Bohemian Rhapsody artist:Queen',
+        );
+        expect(buildSearchQuery({ track: 'Doxy', title: 'other' })).to.equal('track:Doxy');
+        expect(searchParams({ title: 'Doxy' }).params.q).to.equal('track:Doxy');
     });
 
     it('limits the result count to 10 (Spotify since February 2026)', () => {
@@ -43,8 +53,19 @@ describe('messages: search', () => {
         expect(searchTypes('tracks, albums')).to.deep.equal(['track', 'album']);
         expect(searchTypes(['Artist', 'playlist', 'artist'])).to.deep.equal(['artist', 'playlist']);
         expect(searchTypes('song')).to.deep.equal(['track']);
-        expect(searchTypes('video')).to.be.a('string').that.includes('Unknown type');
-        expect(searchParams({ query: 'x', type: 'video' })).to.have.property('reason', 'BAD_REQUEST');
+        expect(searchTypes('foo')).to.have.property('reason', 'BAD_REQUEST');
+        expect(searchTypes('foo').error).to.include('Unknown type');
+        expect(searchParams({ query: 'x', type: 'foo' })).to.have.property('reason', 'BAD_REQUEST');
+    });
+
+    it('knows the types of the shared catalog (media.search)', () => {
+        expect(searchTypes('podcast')).to.deep.equal(['show']);
+        expect(searchTypes('podcasts,episode')).to.deep.equal(['show', 'episode']);
+        // types Spotify does not have are skipped
+        expect(searchTypes('track,video,radio')).to.deep.equal(['track']);
+        expect(searchTypes('series')).to.have.property('reason', 'NOT_SUPPORTED');
+        expect(searchParams({ query: 'x', type: 'video' })).to.have.property('reason', 'NOT_SUPPORTED');
+        expect(searchParams({ query: 'x', type: ['movie', 'channel'] })).to.have.property('reason', 'NOT_SUPPORTED');
     });
 
     it('needs something to search', () => {
@@ -101,6 +122,7 @@ describe('messages: search', () => {
                 artists: ['Queen'],
                 album: 'A Night At The Opera',
                 durationMs: 354320,
+                durationSec: 354,
                 explicit: false,
                 releaseDate: '1975-11-21',
                 image: 'medium',
@@ -163,6 +185,26 @@ describe('messages: play', () => {
         expect(playBody({ uri: 'spotify:track:a', positionMs: -1 })).to.have.property('reason', 'BAD_REQUEST');
         expect(playBody('spotify:track:a')).to.have.property('reason', 'BAD_REQUEST');
     });
+
+    it('takes positionSec and shuffle of the shared catalog (media.play)', () => {
+        expect(playBody({ uri: 'spotify:track:a', positionSec: 90.5 })).to.deep.equal({
+            body: { uris: ['spotify:track:a'], position_ms: 90500 },
+        });
+        expect(playBody({ uri: 'spotify:track:a', positionSec: '12' }).body.position_ms).to.equal(12000);
+        // positionMs wins
+        expect(playBody({ uri: 'spotify:track:a', positionMs: 1500, positionSec: 90 }).body.position_ms).to.equal(1500);
+        expect(playBody({ uri: 'spotify:track:a', positionSec: 'later' })).to.have.property('reason', 'BAD_REQUEST');
+        // shuffle is no part of the body, but checked
+        expect(playBody({ uri: 'spotify:playlist:p', shuffle: true })).to.deep.equal({
+            body: { context_uri: 'spotify:playlist:p' },
+        });
+        expect(playBody({ uri: 'spotify:playlist:p', shuffle: 'maybe' })).to.have.property('reason', 'BAD_REQUEST');
+        expect(playShuffle({ shuffle: true })).to.equal(true);
+        expect(playShuffle({ shuffle: 'false' })).to.equal(false);
+        expect(playShuffle({ shuffle: 'off' })).to.equal(false);
+        expect(playShuffle({})).to.equal(undefined);
+        expect(playShuffle(null)).to.equal(undefined);
+    });
 });
 
 describe('messages: devices', () => {
@@ -198,6 +240,63 @@ describe('messages: devices', () => {
         expect(findDevice(devices, 'wohnzimmer')).to.equal(null);
         expect(findDevice(devices, 'Bad')).to.equal(null);
         expect(findDevice(devices, '')).to.equal(null);
+    });
+
+    it('lists the devices as players of the shared catalog (media.getPlayers)', () => {
+        const players = playersOf(devices);
+        expect(players.map(p => p.name)).to.deep.equal(['Küche', 'Wohnzimmer TV', 'Wohnzimmer Echo']);
+        expect(players[1]).to.deep.equal({
+            id: 'def',
+            name: 'Wohnzimmer TV',
+            active: true,
+            kinds: ['audio'],
+            type: 'TV',
+            isRestricted: false,
+            volume: null,
+            supportsVolume: true,
+        });
+        expect(players[0].active).to.equal(false);
+    });
+});
+
+describe('messages: getMedia (media.getMedia of the shared catalog)', () => {
+    const playlists = [
+        { uri: 'spotify:playlist:a', id: 'a', name: 'Abend', ownerId: 'me', tracksTotal: 12, image: 'img' },
+        { uri: 'spotify:playlist:b', id: 'b', name: 'Bad', ownerId: 'spotify', tracksTotal: 0 },
+        { uri: 'spotify:playlist:c', id: 'c', name: 'Cafe', ownerId: 'me', tracksTotal: 3 },
+    ];
+
+    it('gives only the playlists', () => {
+        expect(mediaRequest({ list: 'playlists' })).to.deep.equal({ search: '', limit: 0, offset: 0 });
+        expect(mediaRequest('playlists')).to.deep.equal({ search: '', limit: 0, offset: 0 });
+        expect(mediaRequest({ list: 'Playlists', search: ' Ab ', limit: '2', offset: 1 })).to.deep.equal({
+            search: 'Ab',
+            limit: 2,
+            offset: 1,
+        });
+        expect(mediaRequest({ list: 'favorites' })).to.have.property('reason', 'NOT_SUPPORTED');
+        expect(mediaRequest({ list: 'recent' })).to.have.property('reason', 'NOT_SUPPORTED');
+        expect(mediaRequest({ list: 'pictures' })).to.have.property('reason', 'BAD_REQUEST');
+        expect(mediaRequest({})).to.have.property('reason', 'BAD_REQUEST');
+        expect(mediaRequest(undefined)).to.have.property('reason', 'BAD_REQUEST');
+    });
+
+    it('answers the playlists as items of search', () => {
+        expect(playlistItems(playlists, 0, 0)).to.deep.equal([
+            {
+                type: 'playlist',
+                uri: 'spotify:playlist:a',
+                id: 'a',
+                name: 'Abend',
+                ownerId: 'me',
+                totalTracks: 12,
+                image: 'img',
+            },
+            { type: 'playlist', uri: 'spotify:playlist:b', id: 'b', name: 'Bad', ownerId: 'spotify', totalTracks: 0 },
+            { type: 'playlist', uri: 'spotify:playlist:c', id: 'c', name: 'Cafe', ownerId: 'me', totalTracks: 3 },
+        ]);
+        expect(playlistItems(playlists, 1, 1).map(p => p.id)).to.deep.equal(['b']);
+        expect(playlistItems(playlists, 0, 2).map(p => p.id)).to.deep.equal(['c']);
     });
 });
 

@@ -4,13 +4,18 @@
  * the state listeners (`this.cache.on(...)`) in main.ts.
  */
 
-/** The commands `onMessage` answers. write: true if the command has an effect */
-export const COMMANDS: { command: string; write: boolean }[] = [
+/**
+ * The commands `onMessage` answers. write: true if the command has an effect; standard: the command of the shared
+ * catalog of commands for adapter families (ioBroker.assistant HELP.md) that it follows
+ */
+export const COMMANDS: { command: string; write: boolean; standard?: string }[] = [
     { command: 'help', write: false },
-    { command: 'search', write: false },
+    { command: 'search', write: false, standard: 'media.search' },
     { command: 'getDevices', write: false },
     { command: 'getPlaylists', write: false },
-    { command: 'play', write: true },
+    { command: 'play', write: true, standard: 'media.play' },
+    { command: 'getPlayers', write: false, standard: 'media.getPlayers' },
+    { command: 'getMedia', write: false, standard: 'media.getMedia' },
 ];
 
 export const HELP = `ioBroker.spotify-premium: controls the playback of a Spotify Premium account over the Spotify Web API (Spotify
@@ -18,27 +23,36 @@ Connect): chooses the device that plays (phone, computer, speaker, TV, Echo...),
 tracks, podcast shows and episodes, pauses, skips, seeks, sets shuffle, repeat and volume, and shows what plays.
 The messages search the Spotify catalog and play with an answer; everything else is done by writing states. The
 instance must be authorized in its settings.
+search, play, getPlayers and getMedia follow the shared catalog of commands for media players (media.search,
+media.play, media.getPlayers, media.getMedia; marked with standard in the commands list of this answer).
 
 Commands (sendTo spotify-premium.0; each answers, an error as {error, reason}):
-- help: this text; answer {help, commands: [{command, write}]}.
-- search {query?, track?, artist?, album?, year?, genre?, type?, limit?, offset?}: searches the Spotify catalog.
-  query is free text; track, artist, album, year and genre narrow the search; at least one is needed. type: "track"
-  (default), "album", "artist", "playlist", "show", "episode" or "audiobook", several comma separated. limit 1..10
-  (default 5; Spotify allows at most 10 since February 2026), offset for the next results. Answers {items: [{type,
-  uri, id, name, artists?, album?, durationMs?, explicit?, releaseDate?, totalTracks?, owner?, publisher?, image?}]},
-  each type in the order of Spotify (the best match first).
-- play {uri?, offset?, positionMs?, device?} (write): plays a URI or an open.spotify.com link. A track or an episode
-  plays alone, an album, artist, playlist or show as a whole; an array of track URIs plays these in a row. offset:
-  the number of the track in it (0 = first) or the URI of a track in it; positionMs: where to start. device: name or
-  id of a Spotify Connect device (see getDevices), without it the active one plays; a device that did not play for a
-  while gets the playback transferred first. Without uri it resumes. Answers {ok: true, device: {id, name}} or
+- help: this text; answer {help, commands: [{command, write, standard?}]}.
+- search {query?, track?, title?, artist?, album?, year?, genre?, type?, limit?, offset?}: searches the Spotify
+  catalog. query is free text; track (or title), artist, album, year and genre narrow the search; at least one is
+  needed. type: "track" (default), "album", "artist", "playlist", "show" (or "podcast"), "episode" or "audiobook",
+  several comma separated; radio, video, channel, movie and series are skipped (only these: reason NOT_SUPPORTED).
+  limit 1..10 (default 5; Spotify allows at most 10 since February 2026), offset for the next results. Answers
+  {items: [{type, uri, id, name, artists?, album?, durationMs?, durationSec?, explicit?, releaseDate?, totalTracks?,
+  owner?, publisher?, image?}]}, each type in the order of Spotify (the best match first); type of a podcast: show.
+- play {uri?, offset?, positionMs?, positionSec?, shuffle?, device?} (write): plays a URI or an open.spotify.com link.
+  A track or an episode plays alone, an album, artist, playlist or show as a whole; an array of track URIs plays
+  these in a row. offset: the number of the track in it (0 = first) or the URI of a track in it; positionMs or
+  positionSec: where to start. shuffle true / false: switches shuffle after the start. device: name or id of a
+  Spotify Connect device (see getDevices), without it the active one plays; a device that did not play for a while
+  gets the playback transferred first. Without uri it resumes. Answers {ok: true, device: {id, name}} or
   {error, reason}: reason NO_ACTIVE_DEVICE (no device named and none active, or the device sleeps),
   DEVICE_NOT_FOUND (with devices: the names), DEVICE_NOT_CONTROLLABLE, PREMIUM_REQUIRED, NOT_AUTHORIZED,
   RATE_LIMITED, BAD_REQUEST, ...
 - getDevices: asks Spotify for the devices now (and updates devices.*), {devices: [{id, name, type, isActive,
   isRestricted, volume, supportsVolume}]}.
+- getPlayers: the same in the form of the shared catalog, {players: [{id, name, active, kinds: ["audio"], type,
+  isRestricted, volume, supportsVolume}]}.
 - getPlaylists {search?}: the playlists of the account the adapter knows (playlists.*), {playlists: [{uri, id, name,
   ownerId, tracksTotal, image}]}; search keeps those whose name contains the text.
+- getMedia {list, search?, limit?, offset?}: the same in the form of the shared catalog: list must be "playlists"
+  (favorites, albums, tracks, recent ... answer reason NOT_SUPPORTED: the adapter has no access to the library),
+  {items: [{type: "playlist", uri, id, name, ownerId, totalTracks, image?}]}; limit 0 or missing = all.
 
 States (spotify-premium.0.*): write the commands with ack false; they are not acknowledged and give no error back
 (errors go to the log). About 1 s after a command the adapter reads the playback into player.* (else it polls it

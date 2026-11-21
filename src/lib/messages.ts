@@ -15,6 +15,23 @@ export const SEARCH_LIMIT_DEFAULT = 5;
 /** The field filters of the search ("track:Doxy artist:Miles Davis") */
 const FILTERS = ['track', 'artist', 'album', 'year', 'genre'] as const;
 
+/** Types of the shared catalog (media.search) that Spotify does not have: skipped, NOT_SUPPORTED if only these */
+const OTHER_TYPES = ['radio', 'video', 'channel', 'movie', 'series'];
+
+/** The lists of media.getMedia (shared catalog); Spotify gives only the playlists with the scopes of the adapter */
+export const MEDIA_LISTS = [
+    'favorites',
+    'playlists',
+    'albums',
+    'artists',
+    'tracks',
+    'radios',
+    'podcasts',
+    'audiobooks',
+    'recent',
+    'continue',
+] as const;
+
 /** Items that play as a context (album, playlist, ...), the others (track, episode) are played as a list of URIs */
 const CONTEXT_TYPES = ['album', 'artist', 'playlist', 'show', 'audiobook'];
 const ITEM_TYPES = ['track', 'episode'];
@@ -23,6 +40,8 @@ export interface SearchRequest {
     /** Free text */
     query?: string;
     track?: string;
+    /** The name of the shared catalog (media.search) for track */
+    title?: string;
     artist?: string;
     album?: string;
     year?: string | number;
@@ -44,6 +63,8 @@ export interface SearchItem {
     /** track: the name of the album */
     album?: string;
     durationMs?: number;
+    /** durationMs in seconds, the field of the shared catalog (media.search) */
+    durationSec?: number;
     explicit?: boolean;
     releaseDate?: string;
     /** album, playlist: number of tracks; show: number of episodes */
@@ -64,6 +85,10 @@ export interface PlayRequest {
     /** Number of the track in the context (0 = first) or the URI of a track in it */
     offset?: number | string;
     positionMs?: number | string;
+    /** The same in seconds (shared catalog, media.play); positionMs wins */
+    positionSec?: number | string;
+    /** true / false: switch shuffle after the start (shared catalog, media.play) */
+    shuffle?: boolean | string;
     /** Name or id of a Spotify Connect device */
     device?: string;
     deviceId?: string;
@@ -95,6 +120,26 @@ export interface DeviceInfo {
     isRestricted: boolean;
     volume: number | null;
     supportsVolume: boolean;
+}
+
+/** A player of media.getPlayers (shared catalog) */
+export interface PlayerInfo {
+    id: string;
+    name: string;
+    active: boolean;
+    kinds: string[];
+    type: string;
+    isRestricted: boolean;
+    volume: number | null;
+    supportsVolume: boolean;
+}
+
+/** A request of media.getMedia (shared catalog) */
+export interface MediaRequest {
+    list?: string;
+    search?: string;
+    limit?: number | string;
+    offset?: number | string;
 }
 
 /** An error of the Spotify Web API: the message is the HTTP status as before, the body is added */
@@ -156,12 +201,13 @@ function text(value: unknown): string {
 }
 
 /**
- * Normalize the asked types of a search
+ * Normalize the asked types of a search. Types of the shared catalog that Spotify does not have (radio, video,
+ * channel, movie, series) are skipped; "podcast" is a show.
  *
  * @param type one type, several comma separated or an array
- * @returns the types or an error text
+ * @returns the types or an error (BAD_REQUEST: an unknown type, NOT_SUPPORTED: only types Spotify does not have)
  */
-export function searchTypes(type: unknown): SearchType[] | string {
+export function searchTypes(type: unknown): SearchType[] | MessageError {
     let list: string[];
     if (Array.isArray(type)) {
         list = type.map(t => text(t).toLowerCase());
@@ -175,15 +221,31 @@ export function searchTypes(type: unknown): SearchType[] | string {
         return ['track'];
     }
     const result: SearchType[] = [];
+    const skipped: string[] = [];
     for (const item of list) {
-        // "tracks" or "songs" are clear enough
-        const t = item === 'song' || item === 'songs' ? 'track' : item.replace(/s$/, '');
+        if (OTHER_TYPES.includes(item) || OTHER_TYPES.includes(item.replace(/s$/, ''))) {
+            skipped.push(item);
+            continue;
+        }
+        // "tracks" or "songs" are clear enough, a podcast is a show
+        let t = item.replace(/s$/, '');
+        if (t === 'song') {
+            t = 'track';
+        } else if (t === 'podcast') {
+            t = 'show';
+        }
         if (!(SEARCH_TYPES as readonly string[]).includes(t)) {
-            return `Unknown type "${item}", known: ${SEARCH_TYPES.join(', ')}`;
+            return { error: `Unknown type "${item}", known: ${SEARCH_TYPES.join(', ')}`, reason: 'BAD_REQUEST' };
         }
         if (!result.includes(t as SearchType)) {
             result.push(t as SearchType);
         }
+    }
+    if (!result.length) {
+        return {
+            error: `Spotify has no ${skipped.join(', ')}; it has ${SEARCH_TYPES.join(', ')}`,
+            reason: 'NOT_SUPPORTED',
+        };
     }
     return result;
 }
@@ -201,8 +263,9 @@ export function buildSearchQuery(req: SearchRequest): string {
         parts.push(query);
     }
     for (const filter of FILTERS) {
-        // a colon in the value would start another filter
-        const value = text(req[filter]).replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
+        // a colon in the value would start another filter; title is the name of the shared catalog for track
+        const raw = text(req[filter]) || (filter === 'track' ? text(req.title) : '');
+        const value = raw.replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
         if (value) {
             parts.push(`${filter}:${value}`);
         }
@@ -232,11 +295,14 @@ export function searchParams(
     }
     const q = buildSearchQuery(req);
     if (!q) {
-        return { error: 'Nothing to search: give query, track, artist, album, year or genre', reason: 'BAD_REQUEST' };
+        return {
+            error: 'Nothing to search: give query, track (or title), artist, album, year or genre',
+            reason: 'BAD_REQUEST',
+        };
     }
     const types = searchTypes(req.type);
-    if (typeof types === 'string') {
-        return { error: types, reason: 'BAD_REQUEST' };
+    if (!Array.isArray(types)) {
+        return types;
     }
     const params: Record<string, string> = {
         q,
@@ -289,6 +355,10 @@ function setIf<K extends keyof SearchItem>(
     }
 }
 
+function seconds(ms: unknown): number | undefined {
+    return typeof ms === 'number' ? Math.round(ms / 1000) : undefined;
+}
+
 /**
  * Convert one item of a search result
  *
@@ -306,6 +376,7 @@ export function normalizeItem(type: SearchType, raw: any): SearchItem | null {
             setIf(item, 'artists', names(raw.artists));
             setIf(item, 'album', text(raw.album?.name));
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
+            setIf(item, 'durationSec', seconds(raw.duration_ms));
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.album?.release_date));
             setIf(item, 'image', pickImage(raw.album?.images));
@@ -335,6 +406,7 @@ export function normalizeItem(type: SearchType, raw: any): SearchItem | null {
             break;
         case 'episode':
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
+            setIf(item, 'durationSec', seconds(raw.duration_ms));
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.release_date));
             setIf(item, 'image', pickImage(raw.images));
@@ -409,7 +481,10 @@ export function parseSpotifyUri(input: unknown): { type: string; id: string; uri
  */
 export function playBody(req: PlayRequest | null | undefined): { body: PlayBody } | MessageError {
     if (req !== undefined && req !== null && typeof req !== 'object') {
-        return { error: 'Expected {uri?, device?, offset?, positionMs?}', reason: 'BAD_REQUEST' };
+        return {
+            error: 'Expected {uri?, device?, offset?, positionMs?, positionSec?, shuffle?}',
+            reason: 'BAD_REQUEST',
+        };
     }
     const r: PlayRequest = req || {};
     const body: PlayBody = {};
@@ -477,8 +552,36 @@ export function playBody(req: PlayRequest | null | undefined): { body: PlayBody 
             };
         }
         body.position_ms = Math.floor(ms);
+    } else if (r.positionSec !== undefined && r.positionSec !== null && r.positionSec !== '') {
+        const sec = typeof r.positionSec === 'number' ? r.positionSec : Number(r.positionSec);
+        if (!Number.isFinite(sec) || sec < 0) {
+            return {
+                error: `positionSec must be a number of seconds: ${String(r.positionSec)}`,
+                reason: 'BAD_REQUEST',
+            };
+        }
+        body.position_ms = Math.floor(sec * 1000);
+    }
+    if (r.shuffle !== undefined && r.shuffle !== null && r.shuffle !== '' && playShuffle(r) === undefined) {
+        return { error: `shuffle must be true or false: ${String(r.shuffle)}`, reason: 'BAD_REQUEST' };
     }
     return { body };
+}
+
+/**
+ * The shuffle of a `play` message: true, false or not given
+ *
+ * @param req the message
+ */
+export function playShuffle(req: PlayRequest | null | undefined): boolean | undefined {
+    const value = req?.shuffle;
+    if (value === true || value === 'true' || value === 'on') {
+        return true;
+    }
+    if (value === false || value === 'false' || value === 'off') {
+        return false;
+    }
+    return undefined;
 }
 
 /**
@@ -501,6 +604,72 @@ export function normalizeDevices(data: any): DeviceInfo[] {
                 supportsVolume: d.supports_volume !== false,
             }),
         );
+}
+
+/**
+ * The players of media.getPlayers (shared catalog): the devices of getDevices; Spotify Connect plays audio
+ *
+ * @param devices the devices of Spotify
+ */
+export function playersOf(devices: DeviceInfo[]): PlayerInfo[] {
+    return devices.map(d => ({
+        id: d.id,
+        name: d.name,
+        active: d.isActive,
+        kinds: ['audio'],
+        type: d.type,
+        isRestricted: d.isRestricted,
+        volume: d.volume,
+        supportsVolume: d.supportsVolume,
+    }));
+}
+
+/**
+ * Check a media.getMedia request (shared catalog). Spotify gives only the playlists of the account: the adapter has
+ * no access to the library (saved tracks, albums) or to the history.
+ *
+ * @param req the message: {list, search?, limit?, offset?} or the list as text
+ * @returns search, limit (0 = all) and offset, or an error
+ */
+export function mediaRequest(
+    req: MediaRequest | string | null | undefined,
+): { search: string; limit: number; offset: number } | MessageError {
+    const r: MediaRequest = typeof req === 'string' ? { list: req } : req && typeof req === 'object' ? req : {};
+    const list = text(r.list).toLowerCase();
+    if (!list) {
+        return {
+            error: `Expected {list, search?, limit?, offset?}; list: ${MEDIA_LISTS.join(', ')}`,
+            reason: 'BAD_REQUEST',
+        };
+    }
+    if (list !== 'playlists' && list !== 'playlist') {
+        if ((MEDIA_LISTS as readonly string[]).includes(list)) {
+            return { error: `Spotify gives only the list "playlists", not "${list}"`, reason: 'NOT_SUPPORTED' };
+        }
+        return { error: `Unknown list "${list}", known: ${MEDIA_LISTS.join(', ')}`, reason: 'BAD_REQUEST' };
+    }
+    return {
+        search: text(r.search),
+        limit: clamp(r.limit, 0, 1000, 0),
+        offset: clamp(r.offset, 0, 100000, 0),
+    };
+}
+
+/**
+ * The playlists as items of media.getMedia, in the form of the items of search
+ *
+ * @param playlists the playlists of the account (knownPlaylists)
+ * @param limit at most so many, 0 = all
+ * @param offset skip so many
+ */
+export function playlistItems(playlists: PlaylistInfo[], limit: number, offset: number): SearchItem[] {
+    return playlists.slice(offset, limit ? offset + limit : undefined).map(p => {
+        const item: SearchItem = { type: 'playlist', uri: p.uri, id: p.id, name: p.name };
+        setIf(item, 'ownerId', p.ownerId);
+        setIf(item, 'totalTracks', p.tracksTotal);
+        setIf(item, 'image', p.image);
+        return item;
+    });
 }
 
 /**

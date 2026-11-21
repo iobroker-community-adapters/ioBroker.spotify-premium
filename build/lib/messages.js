@@ -4,7 +4,7 @@
  * Connect device, list devices and playlists. Pure functions, so that they can be tested without Spotify.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SEARCH_LIMIT_DEFAULT = exports.SEARCH_LIMIT_MAX = exports.SEARCH_TYPES = void 0;
+exports.MEDIA_LISTS = exports.SEARCH_LIMIT_DEFAULT = exports.SEARCH_LIMIT_MAX = exports.SEARCH_TYPES = void 0;
 exports.spotifyError = spotifyError;
 exports.cleanDeviceId = cleanDeviceId;
 exports.searchTypes = searchTypes;
@@ -15,7 +15,11 @@ exports.normalizeItem = normalizeItem;
 exports.normalizeSearchResult = normalizeSearchResult;
 exports.parseSpotifyUri = parseSpotifyUri;
 exports.playBody = playBody;
+exports.playShuffle = playShuffle;
 exports.normalizeDevices = normalizeDevices;
+exports.playersOf = playersOf;
+exports.mediaRequest = mediaRequest;
+exports.playlistItems = playlistItems;
 exports.fold = fold;
 exports.findDevice = findDevice;
 exports.messageError = messageError;
@@ -27,6 +31,21 @@ exports.SEARCH_LIMIT_MAX = 10;
 exports.SEARCH_LIMIT_DEFAULT = 5;
 /** The field filters of the search ("track:Doxy artist:Miles Davis") */
 const FILTERS = ['track', 'artist', 'album', 'year', 'genre'];
+/** Types of the shared catalog (media.search) that Spotify does not have: skipped, NOT_SUPPORTED if only these */
+const OTHER_TYPES = ['radio', 'video', 'channel', 'movie', 'series'];
+/** The lists of media.getMedia (shared catalog); Spotify gives only the playlists with the scopes of the adapter */
+exports.MEDIA_LISTS = [
+    'favorites',
+    'playlists',
+    'albums',
+    'artists',
+    'tracks',
+    'radios',
+    'podcasts',
+    'audiobooks',
+    'recent',
+    'continue',
+];
 /** Items that play as a context (album, playlist, ...), the others (track, episode) are played as a list of URIs */
 const CONTEXT_TYPES = ['album', 'artist', 'playlist', 'show', 'audiobook'];
 const ITEM_TYPES = ['track', 'episode'];
@@ -71,10 +90,11 @@ function text(value) {
     return typeof value === 'string' ? value.trim() : '';
 }
 /**
- * Normalize the asked types of a search
+ * Normalize the asked types of a search. Types of the shared catalog that Spotify does not have (radio, video,
+ * channel, movie, series) are skipped; "podcast" is a show.
  *
  * @param type one type, several comma separated or an array
- * @returns the types or an error text
+ * @returns the types or an error (BAD_REQUEST: an unknown type, NOT_SUPPORTED: only types Spotify does not have)
  */
 function searchTypes(type) {
     let list;
@@ -91,15 +111,32 @@ function searchTypes(type) {
         return ['track'];
     }
     const result = [];
+    const skipped = [];
     for (const item of list) {
-        // "tracks" or "songs" are clear enough
-        const t = item === 'song' || item === 'songs' ? 'track' : item.replace(/s$/, '');
+        if (OTHER_TYPES.includes(item) || OTHER_TYPES.includes(item.replace(/s$/, ''))) {
+            skipped.push(item);
+            continue;
+        }
+        // "tracks" or "songs" are clear enough, a podcast is a show
+        let t = item.replace(/s$/, '');
+        if (t === 'song') {
+            t = 'track';
+        }
+        else if (t === 'podcast') {
+            t = 'show';
+        }
         if (!exports.SEARCH_TYPES.includes(t)) {
-            return `Unknown type "${item}", known: ${exports.SEARCH_TYPES.join(', ')}`;
+            return { error: `Unknown type "${item}", known: ${exports.SEARCH_TYPES.join(', ')}`, reason: 'BAD_REQUEST' };
         }
         if (!result.includes(t)) {
             result.push(t);
         }
+    }
+    if (!result.length) {
+        return {
+            error: `Spotify has no ${skipped.join(', ')}; it has ${exports.SEARCH_TYPES.join(', ')}`,
+            reason: 'NOT_SUPPORTED',
+        };
     }
     return result;
 }
@@ -116,8 +153,9 @@ function buildSearchQuery(req) {
         parts.push(query);
     }
     for (const filter of FILTERS) {
-        // a colon in the value would start another filter
-        const value = text(req[filter]).replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
+        // a colon in the value would start another filter; title is the name of the shared catalog for track
+        const raw = text(req[filter]) || (filter === 'track' ? text(req.title) : '');
+        const value = raw.replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
         if (value) {
             parts.push(`${filter}:${value}`);
         }
@@ -143,11 +181,14 @@ function searchParams(req) {
     }
     const q = buildSearchQuery(req);
     if (!q) {
-        return { error: 'Nothing to search: give query, track, artist, album, year or genre', reason: 'BAD_REQUEST' };
+        return {
+            error: 'Nothing to search: give query, track (or title), artist, album, year or genre',
+            reason: 'BAD_REQUEST',
+        };
     }
     const types = searchTypes(req.type);
-    if (typeof types === 'string') {
-        return { error: types, reason: 'BAD_REQUEST' };
+    if (!Array.isArray(types)) {
+        return types;
     }
     const params = {
         q,
@@ -192,6 +233,9 @@ function setIf(item, key, value) {
         item[key] = value;
     }
 }
+function seconds(ms) {
+    return typeof ms === 'number' ? Math.round(ms / 1000) : undefined;
+}
 /**
  * Convert one item of a search result
  *
@@ -209,6 +253,7 @@ function normalizeItem(type, raw) {
             setIf(item, 'artists', names(raw.artists));
             setIf(item, 'album', text(raw.album?.name));
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
+            setIf(item, 'durationSec', seconds(raw.duration_ms));
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.album?.release_date));
             setIf(item, 'image', pickImage(raw.album?.images));
@@ -238,6 +283,7 @@ function normalizeItem(type, raw) {
             break;
         case 'episode':
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
+            setIf(item, 'durationSec', seconds(raw.duration_ms));
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.release_date));
             setIf(item, 'image', pickImage(raw.images));
@@ -305,7 +351,10 @@ function parseSpotifyUri(input) {
  */
 function playBody(req) {
     if (req !== undefined && req !== null && typeof req !== 'object') {
-        return { error: 'Expected {uri?, device?, offset?, positionMs?}', reason: 'BAD_REQUEST' };
+        return {
+            error: 'Expected {uri?, device?, offset?, positionMs?, positionSec?, shuffle?}',
+            reason: 'BAD_REQUEST',
+        };
     }
     const r = req || {};
     const body = {};
@@ -374,7 +423,35 @@ function playBody(req) {
         }
         body.position_ms = Math.floor(ms);
     }
+    else if (r.positionSec !== undefined && r.positionSec !== null && r.positionSec !== '') {
+        const sec = typeof r.positionSec === 'number' ? r.positionSec : Number(r.positionSec);
+        if (!Number.isFinite(sec) || sec < 0) {
+            return {
+                error: `positionSec must be a number of seconds: ${String(r.positionSec)}`,
+                reason: 'BAD_REQUEST',
+            };
+        }
+        body.position_ms = Math.floor(sec * 1000);
+    }
+    if (r.shuffle !== undefined && r.shuffle !== null && r.shuffle !== '' && playShuffle(r) === undefined) {
+        return { error: `shuffle must be true or false: ${String(r.shuffle)}`, reason: 'BAD_REQUEST' };
+    }
     return { body };
+}
+/**
+ * The shuffle of a `play` message: true, false or not given
+ *
+ * @param req the message
+ */
+function playShuffle(req) {
+    const value = req?.shuffle;
+    if (value === true || value === 'true' || value === 'on') {
+        return true;
+    }
+    if (value === false || value === 'false' || value === 'off') {
+        return false;
+    }
+    return undefined;
 }
 /**
  * The devices of GET /v1/me/player/devices
@@ -394,6 +471,67 @@ function normalizeDevices(data) {
         volume: typeof d.volume_percent === 'number' ? d.volume_percent : null,
         supportsVolume: d.supports_volume !== false,
     }));
+}
+/**
+ * The players of media.getPlayers (shared catalog): the devices of getDevices; Spotify Connect plays audio
+ *
+ * @param devices the devices of Spotify
+ */
+function playersOf(devices) {
+    return devices.map(d => ({
+        id: d.id,
+        name: d.name,
+        active: d.isActive,
+        kinds: ['audio'],
+        type: d.type,
+        isRestricted: d.isRestricted,
+        volume: d.volume,
+        supportsVolume: d.supportsVolume,
+    }));
+}
+/**
+ * Check a media.getMedia request (shared catalog). Spotify gives only the playlists of the account: the adapter has
+ * no access to the library (saved tracks, albums) or to the history.
+ *
+ * @param req the message: {list, search?, limit?, offset?} or the list as text
+ * @returns search, limit (0 = all) and offset, or an error
+ */
+function mediaRequest(req) {
+    const r = typeof req === 'string' ? { list: req } : req && typeof req === 'object' ? req : {};
+    const list = text(r.list).toLowerCase();
+    if (!list) {
+        return {
+            error: `Expected {list, search?, limit?, offset?}; list: ${exports.MEDIA_LISTS.join(', ')}`,
+            reason: 'BAD_REQUEST',
+        };
+    }
+    if (list !== 'playlists' && list !== 'playlist') {
+        if (exports.MEDIA_LISTS.includes(list)) {
+            return { error: `Spotify gives only the list "playlists", not "${list}"`, reason: 'NOT_SUPPORTED' };
+        }
+        return { error: `Unknown list "${list}", known: ${exports.MEDIA_LISTS.join(', ')}`, reason: 'BAD_REQUEST' };
+    }
+    return {
+        search: text(r.search),
+        limit: clamp(r.limit, 0, 1000, 0),
+        offset: clamp(r.offset, 0, 100000, 0),
+    };
+}
+/**
+ * The playlists as items of media.getMedia, in the form of the items of search
+ *
+ * @param playlists the playlists of the account (knownPlaylists)
+ * @param limit at most so many, 0 = all
+ * @param offset skip so many
+ */
+function playlistItems(playlists, limit, offset) {
+    return playlists.slice(offset, limit ? offset + limit : undefined).map(p => {
+        const item = { type: 'playlist', uri: p.uri, id: p.id, name: p.name };
+        setIf(item, 'ownerId', p.ownerId);
+        setIf(item, 'totalTracks', p.tracksTotal);
+        setIf(item, 'image', p.image);
+        return item;
+    });
 }
 /**
  * Fold a name for comparing: lower case, without accents and punctuation

@@ -66,6 +66,8 @@ answers; an error answers `{error, reason}`.
 | `play`         | `{uri?, offset?, positionMs?, device?}` or a URI                                     | `{ok: true, device: {id, name}}`                                                |
 | `getDevices`   | -                                                                                   | `{devices: [{id, name, type, isActive, isRestricted, volume, supportsVolume}]}` |
 | `getPlaylists` | `{search?}`                                                                         | `{playlists: [{uri, id, name, ownerId, tracksTotal, image}]}`                   |
+| `getPlayers`   | -                                                                                   | `{players: [{id, name, active, kinds: ['audio'], ...}]}`                        |
+| `getMedia`     | `{list: 'playlists', search?, limit?, offset?}`                                     | `{items: [{type: 'playlist', uri, id, name, ownerId, totalTracks, image}]}`     |
 | `help`         | -                                                                                   | `{help, commands}`: the states and messages described for an AI agent           |
 
 `help` is for AI agents (e.g. ioBroker.pi-agent) and script authors: it describes the states and the messages,
@@ -82,6 +84,11 @@ answers; an error answers `{error, reason}`.
   `DEVICE_NOT_CONTROLLABLE`, `PREMIUM_REQUIRED`, `NOT_AUTHORIZED`, `RATE_LIMITED`, `BAD_REQUEST`, ...
 - `getDevices` asks Spotify now (and updates the states). A device is known only while it is online: a phone or a
   computer while the Spotify app is open, a speaker while it is on.
+- `search`, `play`, `getPlayers` and `getMedia` follow the shared catalog of commands for media players of
+  ioBroker.assistant (`media.search`, `media.play`, `media.getPlayers`, `media.getMedia`; `help` marks them with
+  `standard`). For it `search` also takes `title` (= `track`) and the type `podcast` (= `show`) and answers
+  `durationSec`, `play` also takes `positionSec` and `shuffle` (`true`/`false`, switched after the start).
+  `getPlayers` are the devices of `getDevices`, `getMedia` gives only the playlists (other lists: `NOT_SUPPORTED`).
 
 ```js
 sendTo('spotify-premium.0', 'search', { track: 'Bohemian Rhapsody', artist: 'Queen', limit: 3 }, result => {
@@ -148,6 +155,9 @@ Click for the widget source.
     ### **WORK IN PROGRESS**
 -->
 ## Changelog
+
+### **WORK IN PROGRESS**
+- (GermanBluefox) Added the standard commands of the shared catalog: media.search and media.play (`search` takes `title`, the type `podcast` and answers `durationSec`; `play` takes `positionSec` and `shuffle`), media.getPlayers (`getPlayers`, the devices) and media.getMedia (`getMedia {list: 'playlists'}`)
 
 ### 3.3.1 (2026-11-20)
 - (GermanBluefox) Code formatting fixed: 3.3.0 failed the lint check and was not published, this version has the same changes

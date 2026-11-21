@@ -2625,6 +2625,14 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             case 'getPlaylists':
                 reply({ playlists: this.knownPlaylists(typeof message === 'string' ? message : message?.search) });
                 break;
+            // media.getPlayers of the shared catalog: getDevices in the form {players: [{id, name, active, ...}]}
+            case 'getPlayers':
+                run(async () => ({ players: (0, messages_1.playersOf)(await this.fetchDevices()) }));
+                break;
+            // media.getMedia of the shared catalog: getPlaylists in the form of the items of search
+            case 'getMedia':
+                reply(this.mediaList(message));
+                break;
             default:
                 this.log.warn(`Unknown command: ${obj.command}`);
                 // the message itself as answer looked like success to a caller (e.g. an AI agent)
@@ -2710,6 +2718,15 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             // the next play, pause, ... goes there too, like with devices.<key>.useForPlayback
             this.deviceData.lastSelectDeviceId = device.id;
         }
+        const shuffle = (0, messages_1.playShuffle)(req);
+        if (shuffle !== undefined) {
+            // it plays already: a failed shuffle does not fail the play
+            const query = node_querystring_1.default.stringify({
+                state: String(shuffle),
+                ...(deviceId ? { device_id: deviceId } : {}),
+            });
+            await this.sendRequest(`/v1/me/player/shuffle?${query}`, 'PUT', '', true).catch(err => this.log.info(`play: cannot switch shuffle ${shuffle ? 'on' : 'off'}: ${(0, messages_1.messageError)(err).error}`));
+        }
         this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000);
         return { ok: true, device: device ? { id: device.id, name: device.name } : this.knownDevice(deviceId) };
     }
@@ -2726,6 +2743,18 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         const id = this.cache.getValue('player.device.id')?.val;
         const name = this.cache.getValue('player.device.name')?.val;
         return id ? { id: String(id), name: typeof name === 'string' ? name : '' } : null;
+    }
+    /**
+     * The user's own collection (message `getMedia`, media.getMedia of the shared catalog): only the playlists
+     *
+     * @param message {list, search?, limit?, offset?} or the list as text
+     */
+    mediaList(message) {
+        const req = (0, messages_1.mediaRequest)(message);
+        if ('error' in req) {
+            return req;
+        }
+        return { items: (0, messages_1.playlistItems)(this.knownPlaylists(req.search), req.limit, req.offset) };
     }
     /**
      * The playlists of the user from the states (message `getPlaylists`)

@@ -13,13 +13,18 @@ import {
     cleanDeviceId,
     findDevice,
     fold,
+    mediaRequest,
     messageError,
     normalizeDevices,
     normalizeSearchResult,
     playBody,
+    playersOf,
+    playlistItems,
+    playShuffle,
     searchParams,
     spotifyError,
     type DeviceInfo,
+    type MediaRequest,
     type MessageError,
     type PlayRequest,
     type PlaylistInfo,
@@ -3371,6 +3376,14 @@ export class SpotifyPremiumAdapter extends Adapter {
             case 'getPlaylists':
                 reply({ playlists: this.knownPlaylists(typeof message === 'string' ? message : message?.search) });
                 break;
+            // media.getPlayers of the shared catalog: getDevices in the form {players: [{id, name, active, ...}]}
+            case 'getPlayers':
+                run(async () => ({ players: playersOf(await this.fetchDevices()) }));
+                break;
+            // media.getMedia of the shared catalog: getPlaylists in the form of the items of search
+            case 'getMedia':
+                reply(this.mediaList(message));
+                break;
             default:
                 this.log.warn(`Unknown command: ${obj.command}`);
                 // the message itself as answer looked like success to a caller (e.g. an AI agent)
@@ -3467,6 +3480,17 @@ export class SpotifyPremiumAdapter extends Adapter {
             // the next play, pause, ... goes there too, like with devices.<key>.useForPlayback
             this.deviceData.lastSelectDeviceId = device.id;
         }
+        const shuffle = playShuffle(req);
+        if (shuffle !== undefined) {
+            // it plays already: a failed shuffle does not fail the play
+            const query = querystring.stringify({
+                state: String(shuffle),
+                ...(deviceId ? { device_id: deviceId } : {}),
+            });
+            await this.sendRequest(`/v1/me/player/shuffle?${query}`, 'PUT', '', true).catch(err =>
+                this.log.info(`play: cannot switch shuffle ${shuffle ? 'on' : 'off'}: ${messageError(err).error}`),
+            );
+        }
         this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000);
         return { ok: true, device: device ? { id: device.id, name: device.name } : this.knownDevice(deviceId) };
     }
@@ -3484,6 +3508,19 @@ export class SpotifyPremiumAdapter extends Adapter {
         const id = this.cache.getValue('player.device.id')?.val;
         const name = this.cache.getValue('player.device.name')?.val;
         return id ? { id: String(id), name: typeof name === 'string' ? name : '' } : null;
+    }
+
+    /**
+     * The user's own collection (message `getMedia`, media.getMedia of the shared catalog): only the playlists
+     *
+     * @param message {list, search?, limit?, offset?} or the list as text
+     */
+    mediaList(message: MediaRequest | string | null | undefined): { items: SearchItem[] } | MessageError {
+        const req = mediaRequest(message);
+        if ('error' in req) {
+            return req;
+        }
+        return { items: playlistItems(this.knownPlaylists(req.search), req.limit, req.offset) };
     }
 
     /**

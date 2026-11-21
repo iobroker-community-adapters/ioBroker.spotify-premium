@@ -33,6 +33,23 @@ describe('help', () => {
         }
     });
 
+    it('marks the commands of the shared catalog (ioBroker.assistant HELP.md)', () => {
+        const marked = Object.fromEntries(COMMANDS.filter(c => c.standard).map(c => [c.command, c.standard]));
+        expect(marked).to.deep.equal({
+            search: 'media.search',
+            play: 'media.play',
+            getPlayers: 'media.getPlayers',
+            getMedia: 'media.getMedia',
+        });
+        for (const c of COMMANDS.filter(c => c.standard)) {
+            expect(c.standard).to.match(/^[a-z]+\.[a-zA-Z]+$/);
+            // the help text names the command and the standard
+            expect(HELP).to.include(`- ${c.command}`);
+            expect(HELP).to.include(c.standard);
+        }
+        expect(COMMANDS.find(c => c.command === 'play').write).to.equal(true);
+    });
+
     it('describes every state the adapter acts on', () => {
         const states = listenedStates();
         expect(states.length).to.be.greaterThan(20);
