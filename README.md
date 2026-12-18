@@ -149,6 +149,9 @@ Click for the widget source.
 -->
 ## Changelog
 
+### **WORK IN PROGRESS**
+- (GermanBluefox) Added the state `player.unreach` (role `indicator.maintenance.unreach`, true = not reachable), the inverse of `player.reachable`, so the type-detector recognizes the reachability. `player.reachable` stays as it is (#655)
+
 ### 3.3.1 (2026-11-20)
 - (GermanBluefox) Code formatting fixed: 3.3.0 failed the lint check and was not published, this version has the same changes
 

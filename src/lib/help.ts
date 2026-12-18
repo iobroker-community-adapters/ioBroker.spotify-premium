@@ -87,6 +87,7 @@ What plays (read):
   player.progressMs, player.durationMs, player.durationSec, player.shuffle, player.repeat, player.albumImageUrl.
 - player.device.name / type / id / volume / isActive: the device that plays; name empty = no device is active.
 - authorization.authorized and info.connection false: not authorized (authorization.error tells why).
+- player.unreach true: Spotify / the account is not reachable (the inverse of player.reachable).
 - getPlaybackInfo (button): reads the playback now.
 
 How to talk to the user:
