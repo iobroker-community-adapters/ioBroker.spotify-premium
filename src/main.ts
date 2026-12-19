@@ -700,6 +700,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                     this.cache.setValue('authorization.authorized', false),
                     this.cache.setValue('info.connection', false),
                     this.cache.setValue('player.reachable', false),
+                    this.cache.setValue('player.unreach', true),
                 ]).then(() => callback?.());
             },
         });
@@ -794,9 +795,12 @@ export class SpotifyPremiumAdapter extends Adapter {
     /**
      * Ensures that the roles of existing states match the definitions in io-package.json.
      * This is needed after role changes so that existing installations get updated roles.
+     * States added to io-package.json later (e.g. player.unreach) are created if they are missing.
      */
     async syncInstanceObjectRoles(): Promise<void> {
-        let ioPack: { instanceObjects?: { _id: string; type: string; common?: { role?: string } }[] };
+        let ioPack: {
+            instanceObjects?: { _id: string; type: string; common?: { role?: string }; native?: Record<string, any> }[];
+        };
         try {
             ioPack = JSON.parse(readFileSync(join(__dirname, '..', 'io-package.json'), 'utf8'));
         } catch {
@@ -811,7 +815,12 @@ export class SpotifyPremiumAdapter extends Adapter {
             const fullId = `${this.namespace}.${def._id}`;
             try {
                 const obj = await this.getObjectAsync(fullId);
-                if (obj?.common && obj.common.role !== def.common.role) {
+                if (!obj) {
+                    this.log.debug(`creating missing state ${def._id}`);
+                    const newObj = { ...def, native: def.native || {} } as ioBroker.StateObject;
+                    await this.setObjectNotExistsAsync(def._id, newObj);
+                    this.cache.setExternalObj(fullId, newObj);
+                } else if (obj.common && obj.common.role !== def.common.role) {
                     this.log.debug(`updating role of ${def._id}: "${obj.common.role}" -> "${def.common.role}"`);
                     obj.common.role = def.common.role;
                     await this.setObjectAsync(fullId, obj);
@@ -838,6 +847,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                 this.cache.setValue('authorization.authorized', true),
                 this.cache.setValue('info.connection', true),
                 this.cache.setValue('player.reachable', true),
+                this.cache.setValue('player.unreach', false),
             ]);
             try {
                 await this.pollStatusApi();
@@ -862,6 +872,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                 this.cache.setValue('authorization.authorized', false),
                 this.cache.setValue('info.connection', false),
                 this.cache.setValue('player.reachable', false),
+                this.cache.setValue('player.unreach', true),
             ]);
         }
     }
@@ -1058,6 +1069,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                                 this.cache.setValue('authorization.authorized', false),
                                 this.cache.setValue('info.connection', false),
                                 this.cache.setValue('player.reachable', false),
+                                this.cache.setValue('player.unreach', true),
                             ]);
                             this.log.debug('Starting token refresh...');
                             await this.refreshToken();
@@ -1066,6 +1078,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                                 this.cache.setValue('authorization.authorized', true),
                                 this.cache.setValue('info.connection', true),
                                 this.cache.setValue('player.reachable', true),
+                                this.cache.setValue('player.unreach', false),
                             ]);
                             const data = await this.sendRequest(endpoint, method, sendBody, delayAccepted, true);
                             this.log.info(`Request retry after token refresh successful for ${endpoint}`);
@@ -1090,12 +1103,14 @@ export class SpotifyPremiumAdapter extends Adapter {
                                 this.cache.setValue('authorization.authorized', false),
                                 this.cache.setValue('info.connection', false),
                                 this.cache.setValue('player.reachable', false),
+                                this.cache.setValue('player.unreach', true),
                             ]);
                             await this.refreshToken();
                             await Promise.all([
                                 this.cache.setValue('authorization.authorized', true),
                                 this.cache.setValue('info.connection', true),
                                 this.cache.setValue('player.reachable', true),
+                                this.cache.setValue('player.unreach', false),
                             ]);
                             const result = await this.sendRequest(endpoint, method, sendBody, delayAccepted, true);
                             this.log.debug('data with new token');
@@ -1148,6 +1163,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                             this.cache.setValue('authorization.authorized', false),
                             this.cache.setValue('info.connection', false),
                             this.cache.setValue('player.reachable', false),
+                            this.cache.setValue('player.unreach', true),
                         ]);
                         this.log.error(`${statusCode} response: ${parsedBody.error?.message || 'unknown error'}`);
                         throw spotifyError(statusCode, parsedBody);
@@ -2614,6 +2630,7 @@ export class SpotifyPremiumAdapter extends Adapter {
             this.cache.setValue('authorization.authorized', false),
             this.cache.setValue('info.connection', false),
             this.cache.setValue('player.reachable', false),
+            this.cache.setValue('player.unreach', true),
             this.setStateAsync('authorization.error', message, true),
         ]);
     }
