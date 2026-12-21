@@ -190,7 +190,7 @@ Click for the widget source.
     ### **WORK IN PROGRESS**
 -->
 ## Changelog
-### **WORK IN PROGRESS**
+### 3.4.1 (2026-12-21)
 - (GermanBluefox) Fixed: after a network error such as a DNS server that refuses the question for the IPv6 address of Spotify (ENOTIMP), the status and the devices were no longer polled until the restart. If the DNS cache fails, the resolver of the system answers now
 
 ### 3.4.0 (2026-12-21)
@@ -217,13 +217,6 @@ Click for the widget source.
 ### 3.2.0 (2026-11-19)
 - (copilot) Adapter requires node.js >= 22.19.0 now
 - (GermanBluefox) Added the message "help": a description of the states for AI agents (e.g. pi-agent), and common.supportedMessages.help
-
-### 3.1.0 (2026-10-26)
-* (GermanBluefox) Use /playlists/{id}/items instead of the removed /tracks endpoint (Spotify API change Feb 2026); 403 on single playlists no longer sets the instance to error (#630)
-* (GermanBluefox) Handle expired/revoked refresh tokens (`invalid_grant`, Spotify limits refresh tokens to 6 months since July 2026): the token is discarded, polling stops and the user is asked to authorize again instead of retrying the refresh (#588)
-* (GermanBluefox) State roles corrected according to the ioBroker role definitions (e.g. `text`, `indicator`, `json` instead of `value`), existing objects are updated on start (#628)
-* (GermanBluefox) Podcast episodes are shown in the player states (episode as track, show as album, publisher as artist); `player.playUri` also accepts single track or episode URIs like `spotify:episode:...` (#260)
-* (GermanBluefox) Timers and waits use the adapter methods (`this.setTimeout`, `this.delay`), so they are cleaned up when the adapter stops
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

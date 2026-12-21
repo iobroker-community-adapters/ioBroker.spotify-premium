@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "spotify-premium",
-    "version": "3.4.0",
+    "version": "3.4.1",
     "news": {
+      "3.4.1": {
+        "en": "Fixed: after a network error such as a DNS server that refuses the question for the IPv6 address of Spotify (ENOTIMP), the status and the devices were no longer polled until the restart. If the DNS cache fails, the resolver of the system answers now",
+        "de": "Behoben: Nach einem Netzwerkfehler, etwa wenn der DNS-Server die Frage nach der IPv6-Adresse von Spotify ablehnt (ENOTIMP), wurden Status und Geräte bis zum Neustart nicht mehr abgefragt. Wenn der DNS-Cache scheitert, antwortet jetzt der Resolver des Systems",
+        "ru": "Исправлено: после сетевой ошибки, например когда DNS-сервер отклоняет запрос IPv6-адреса Spotify (ENOTIMP), статус и устройства больше не опрашивались до перезапуска. Если DNS-кэш не срабатывает, теперь отвечает системный резолвер",
+        "pt": "Corrigido: após um erro de rede, por exemplo um servidor DNS que recusa o pedido do endereço IPv6 do Spotify (ENOTIMP), o estado e os dispositivos deixavam de ser consultados até ao reinício. Se a cache de DNS falhar, responde agora o resolvedor do sistema",
+        "nl": "Opgelost: na een netwerkfout, bijvoorbeeld een DNS-server die de vraag naar het IPv6-adres van Spotify weigert (ENOTIMP), werden de status en de apparaten tot de herstart niet meer opgevraagd. Als de DNS-cache faalt, antwoordt nu de resolver van het systeem",
+        "fr": "Corrigé : après une erreur réseau, par exemple un serveur DNS qui refuse la requête de l'adresse IPv6 de Spotify (ENOTIMP), l'état et les appareils n'étaient plus interrogés jusqu'au redémarrage. Si le cache DNS échoue, le résolveur du système répond désormais",
+        "it": "Corretto: dopo un errore di rete, ad esempio un server DNS che rifiuta la richiesta dell'indirizzo IPv6 di Spotify (ENOTIMP), lo stato e i dispositivi non venivano più interrogati fino al riavvio. Se la cache DNS fallisce, ora risponde il resolver del sistema",
+        "es": "Corregido: tras un error de red, por ejemplo un servidor DNS que rechaza la consulta de la dirección IPv6 de Spotify (ENOTIMP), el estado y los dispositivos dejaban de consultarse hasta el reinicio. Si falla la caché de DNS, ahora responde el resolutor del sistema",
+        "pl": "Naprawiono: po błędzie sieci, np. gdy serwer DNS odrzuca zapytanie o adres IPv6 Spotify (ENOTIMP), stan i urządzenia nie były już odpytywane aż do ponownego uruchomienia. Jeśli pamięć podręczna DNS zawiedzie, odpowiada teraz resolver systemu",
+        "uk": "Виправлено: після мережевої помилки, наприклад коли DNS-сервер відхиляє запит IPv6-адреси Spotify (ENOTIMP), стан і пристрої більше не опитувалися до перезапуску. Якщо DNS-кеш не спрацьовує, тепер відповідає системний резолвер",
+        "zh-cn": "已修复：发生网络错误后（例如 DNS 服务器拒绝查询 Spotify 的 IPv6 地址，ENOTIMP），状态和设备在重启前不再被查询。如果 DNS 缓存失败，现在由系统的解析器应答"
+      },
       "3.4.0": {
         "en": "Added the state `player.unreach` (role `indicator.maintenance.unreach`, true = not reachable), the inverse of `player.reachable`, so the type-detector recognizes the reachability. `player.reachable` stays as it is (#655)\nAdded the web component `<iob-spotify-player>` for vis-2, devices, admin and other hosts: a player in the look of the Spotify app with library, search, queue, likes and device selection\nThe settings of the instance have tabs, one of them shows the player. Admin 8.3.10 or newer is required\nAdded the messages `getQueue`, `addToQueue`, `getLibrary`, `getContent`, `isSaved` and `setSaved`. Library and likes need new permissions: authorize the adapter again in its settings to use them\nCommands and messages overtake the requests of the polling, so they no longer wait for them\nFixed: after an expired token or \"too many requests\" the queue of the requests could wait for itself, and the adapter sent nothing more until its restart\nFixed: a volume of 0 was shown as 100\nPackages have been updated",
         "de": "Zustand `player.unreach` hinzugefügt (Rolle `indicator.maintenance.unreach`, true = nicht erreichbar), das Gegenteil von `player.reachable`, damit der type-detector die Erreichbarkeit erkennt. `player.reachable` bleibt, wie es ist (#655)\nWeb-Component `<iob-spotify-player>` für vis-2, devices, admin und andere hinzugefügt: ein Player im Aussehen der Spotify-App mit Bibliothek, Suche, Warteschlange, Likes und Geräteauswahl\nDie Instanzeinstellungen haben jetzt Tabs, einer davon zeigt den Player. Admin 8.3.10 oder neuer ist erforderlich\nNachrichten `getQueue`, `addToQueue`, `getLibrary`, `getContent`, `isSaved` und `setSaved` hinzugefügt. Bibliothek und Likes brauchen neue Rechte: Dafür den Adapter in den Einstellungen neu autorisieren\nBefehle und Nachrichten werden vor den regelmäßigen Abfragen gesendet und warten nicht mehr auf sie\nBehoben: Nach einem abgelaufenen Token oder „zu vielen Anfragen“ konnte die Warteschlange der Anfragen blockieren, und der Adapter sendete bis zum Neustart nichts mehr\nBehoben: Lautstärke 0 wurde als 100 angezeigt\nPakete wurden aktualisiert",
@@ -80,19 +93,6 @@
         "pl": "Linter publikuje poprawki blokujące proces udostępniania\nZaktualizowano zależności",
         "uk": "Виправлені проблеми з Linter, що блокують процес випуску\nЗалежності оновлено",
         "zh-cn": "Linter 问题已修复，但阻碍了发布流程。\n依赖项已更新"
-      },
-      "2.0.3": {
-        "en": "Adapter requires admin >= 7.8.9 now\nadapter requires js-controller >= 6.0.11 now\nDependencies have been updated",
-        "de": "Adapter benötigt admin >= 7.8.9 jetzt\nadapter benötigt jetzt js-controller >= 6.0.11\nAbhängigkeiten wurden aktualisiert",
-        "ru": "Адаптер требует администратора >= 7.8.9\nадаптер требует js-контроллер >= 6.0.11\nЗависимости были обновлены",
-        "pt": "Adaptador requer admin >= 7.8.9 agora\nadaptador requer js-controlador >= 6.0.11 agora\nAs dependências foram atualizadas",
-        "nl": "Adapter vereist admin < 7,8.9 nu\nadapter vereist js-controller >= 6.0.11 nu\nAfhankelijkheden zijn bijgewerkt",
-        "fr": "Adaptateur nécessite admin >= 7.8.9 maintenant\nadaptateur nécessite js-controller >= 6.0.11 maintenant\nLes dépendances ont été actualisées",
-        "it": "L'adattatore richiede admin >= 7.8.9 ora\nadattatore richiede js-controller >= 6.0.11 ora\nLe dipendenze sono state aggiornate",
-        "es": "Adaptador requiere administración= 7.8.9 ahora\nadaptador requiere js-controller >= 6.0.11\nSe han actualizado las dependencias",
-        "pl": "Adapter wymaga admin > = 7.8.9\nadapter wymaga sterownika js- > = 6.0.11\nZaktualizowano zależności",
-        "uk": "Адаптер вимагає адмін >= 7.8.9 зараз\nадаптер вимагає js-controller >= 6.0.11 тепер\nЗалежність було оновлено",
-        "zh-cn": "适配器现在需要管理\\\\ 7.8.9\n适配器需要js控制器 >= 6.0.11 现在\n依赖关系已更新"
       }
     },
     "titleLang": {
