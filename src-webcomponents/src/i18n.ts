@@ -83,6 +83,8 @@ const WORDS = {
     duration: ['Duration', 'Dauer', 'Длительность', 'Duração', 'Duur', 'Durée', 'Durata', 'Duración', 'Czas', 'Тривалість', '时长'],
     count_songs: ['{n} songs', '{n} Songs', 'Треков: {n}', '{n} músicas', '{n} nummers', '{n} titres', '{n} brani', '{n} canciones', 'Utwory: {n}', 'Треків: {n}', '{n} 首歌曲'],
     count_episodes: ['{n} episodes', '{n} Folgen', 'Выпусков: {n}', '{n} episódios', '{n} afleveringen', '{n} épisodes', '{n} episodi', '{n} episodios', 'Odcinki: {n}', 'Випусків: {n}', '{n} 集'],
+    one_song: ['{n} song', '{n} Song', 'Треков: {n}', '{n} música', '{n} nummer', '{n} titre', '{n} brano', '{n} canción', 'Utwory: {n}', 'Треків: {n}', '{n} 首歌曲'],
+    one_episode: ['{n} episode', '{n} Folge', 'Выпусков: {n}', '{n} episódio', '{n} aflevering', '{n} épisode', '{n} episodio', '{n} episodio', 'Odcinki: {n}', 'Випусків: {n}', '{n} 集'],
     type_track: ['Song', 'Song', 'Трек', 'Música', 'Nummer', 'Titre', 'Brano', 'Canción', 'Utwór', 'Трек', '歌曲'],
     type_album: ['Album', 'Album', 'Альбом', 'Álbum', 'Album', 'Album', 'Album', 'Álbum', 'Album', 'Альбом', '专辑'],
     type_artist: ['Artist', 'Künstler', 'Исполнитель', 'Artista', 'Artiest', 'Artiste', 'Artista', 'Artista', 'Wykonawca', 'Виконавець', '艺人'],
@@ -94,6 +96,9 @@ const WORDS = {
 
 export type WordKey = keyof typeof WORDS;
 
+/** The word for exactly one of them */
+const ONE: Partial<Record<WordKey, WordKey>> = { count_songs: 'one_song', count_episodes: 'one_episode' };
+
 /**
  * A word in the language of the system
  *
@@ -102,7 +107,7 @@ export type WordKey = keyof typeof WORDS;
  * @param n number for `{n}`
  */
 export function getWord(lang: string, key: WordKey, n?: number): string {
-    const words: string[] = WORDS[key];
+    const words: string[] = WORDS[(n === 1 && ONE[key]) || key];
     const text = words[LANGUAGES.indexOf(lang)] || words[0];
     return n === undefined ? text : text.replace('{n}', n.toLocaleString(lang));
 }

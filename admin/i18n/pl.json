@@ -32,6 +32,7 @@
   "off": "wyłączony",
   "on": "włączony",
   "on save adapter restarts with new config immediately": "na karcie save natychmiast uruchamia się z nową konfiguracją",
+  "playerHelp": "Ten sam odtwarzacz jest dostępny jako widżet w vis-2, devices i Aura.",
   "playlistInterval": "Interwał odświeżania informacji o liście odtwarzania. (w minutach, zalecane 15, 0 = wyłączone)",
   "playlistIntervalHelp": "Zalecana wartość to 15 minut",
   "playlistIntervalLabel": "Interwał playlist",
@@ -40,5 +41,7 @@
   "sendLabel": "Skopiuj tutaj link z innego okna. Zaczyna się od „http://127.0.0.1/?code=...” i naciśnij „Wyślij”",
   "statusInterval": "Interwał odświeżania dla informacji o stanie. (w sekundach zalecany 10, 0 = wyłączony). Wymagany tylko wtedy, gdy kontrolujesz Spotify na urządzeniach z wyjątkiem adaptera.",
   "statusIntervalHelp": "Zalecana wartość to 10 sekund",
-  "statusIntervalLabel": "Interwał statusu"
+  "statusIntervalLabel": "Interwał statusu",
+  "tabPlayer": "Odtwarzacz",
+  "tabSettings": "Ustawienia"
 }

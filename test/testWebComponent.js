@@ -66,6 +66,23 @@ describe('web component', () => {
         }
     });
 
+    it('is shown on a tab of the settings of the instance', () => {
+        const page = JSON.parse(read('admin/jsonConfig.json'));
+        expect(page.type).to.equal('tabs');
+        const item = page.items._player.items._webComponent;
+        expect(item.webComponent).to.equal(entry.manifest);
+        expect(item.settings.instance).to.equal('spotify-premium.${_instance}');
+        // a setting the manifest does not know would be ignored
+        const known = JSON.stringify(manifest.settings);
+        for (const name of Object.keys(item.settings)) {
+            expect(known).to.include(`"${name}"`);
+        }
+        const keys = [...Object.values(page.items).map(tab => tab.label), item.help];
+        for (const lang of LANGUAGES) {
+            expect(JSON.parse(read(`admin/i18n/${lang}.json`)), lang).to.include.keys(keys);
+        }
+    });
+
     it('sends only messages the adapter answers', () => {
         const known = COMMANDS.map(c => c.command);
         const used = [...sources.matchAll(/\.call(?:<[^(]*>)?\(\s*'(\w+)'/g)].map(m => m[1]);

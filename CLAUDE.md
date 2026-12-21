@@ -64,7 +64,8 @@ Three independent polling loops with configurable intervals:
 
 ### Admin UI
 
-- `admin/jsonConfig.json` — Config UI with client_id/secret fields, polling intervals, behavior toggles
+- `admin/jsonConfig.json` — Config UI with two tabs: client_id/secret fields, polling intervals, behavior toggles, and the
+  player (`custom` with `webComponent`, needs admin >= 8.3.10)
 - `admin/i18n/` — Translations for 11 languages. Run `npm run translate` after changing jsonConfig labels.
 - `widgets/` — VIS widgets for playback control (play/pause, skip, shuffle, repeat, device/playlist selection)
 

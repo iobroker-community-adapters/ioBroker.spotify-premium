@@ -110,7 +110,8 @@ sendTo('spotify-premium.0', 'search', { track: 'Bohemian Rhapsody', artist: 'Que
 ### Web component
 `<iob-spotify-player>` is a player in the look of the Spotify app for every host of
 [`@iobroker/web-components`](https://github.com/ioBroker/web-components), e.g. vis-2, ioBroker.devices, admin and Aura. The
-adapter lists it in `common.webComponents`, the files are in `admin/webcomponents/`.
+adapter lists it in `common.webComponents`, the files are in `admin/webcomponents/`. The settings of the instance show it on the
+tab "Player".
 
 The layout follows the size of the element, or choose one in the settings:
 
@@ -192,6 +193,7 @@ Click for the widget source.
 ### **WORK IN PROGRESS**
 - (GermanBluefox) Added the state `player.unreach` (role `indicator.maintenance.unreach`, true = not reachable), the inverse of `player.reachable`, so the type-detector recognizes the reachability. `player.reachable` stays as it is (#655)
 - (GermanBluefox) Added the web component `<iob-spotify-player>` for vis-2, devices, admin and other hosts: a player in the look of the Spotify app with library, search, queue, likes and device selection
+- (GermanBluefox) The settings of the instance have tabs, one of them shows the player. Admin 8.3.10 or newer is required
 - (GermanBluefox) Added the messages `getQueue`, `addToQueue`, `getLibrary`, `getContent`, `isSaved` and `setSaved`. Library and likes need new permissions: authorize the adapter again in its settings to use them
 - (GermanBluefox) Commands and messages overtake the requests of the polling, so they no longer wait for them
 - (GermanBluefox) Fixed: after an expired token or "too many requests" the queue of the requests could wait for itself, and the adapter sent nothing more until its restart

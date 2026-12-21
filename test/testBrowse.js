@@ -71,7 +71,7 @@ describe('browse: library', () => {
     });
 
     it('asks for no scope the settings do not request', () => {
-        const requested = jsonConfig.items._oauth.scope.split(' ');
+        const requested = jsonConfig.items._settings.items._oauth.scope.split(' ');
         for (const list of LIBRARY_LISTS) {
             expect(requested, list).to.include(libraryRequest({ list }).scope);
         }

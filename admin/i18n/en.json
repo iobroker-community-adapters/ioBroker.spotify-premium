@@ -40,5 +40,8 @@
   "playlistIntervalLabel": "Playlist interval",
   "playlistIntervalHelp": "Suggested value is 15 minutes",
   "seconds": "seconds",
-  "minutes": "minutes"
+  "minutes": "minutes",
+  "playerHelp": "The same player is available as a widget in vis-2, devices and Aura.",
+  "tabPlayer": "Player",
+  "tabSettings": "Settings"
 }

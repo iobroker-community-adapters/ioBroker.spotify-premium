@@ -32,6 +32,7 @@
   "off": "désactivé",
   "on": "activé",
   "on save adapter restarts with new config immediately": "sur l'adaptateur de sauvegarde redémarre avec la nouvelle config immédiatement",
+  "playerHelp": "Le même lecteur est disponible comme widget dans vis-2, devices et Aura.",
   "playlistInterval": "Intervalle d'actualisation pour les informations de playlist. (en minutes, recommandé 15, 0 = désactivé)",
   "playlistIntervalHelp": "Valeur suggérée : 15 minutes",
   "playlistIntervalLabel": "Intervalle des playlists",
@@ -40,5 +41,7 @@
   "sendLabel": "Copiez ici le lien d'une autre fenêtre. Commence par \"http://127.0.0.1/?code=...\" et appuyez sur \"Envoyer\"",
   "statusInterval": "Intervalle d'actualisation pour les informations d'état. (en secondes, recommandé 10, 0 = désactivé). Requis uniquement si vous contrôlez Spotify sur des appareils autres que l'adaptateur.",
   "statusIntervalHelp": "Valeur suggérée : 10 secondes",
-  "statusIntervalLabel": "Intervalle de statut"
+  "statusIntervalLabel": "Intervalle de statut",
+  "tabPlayer": "Lecteur",
+  "tabSettings": "Paramètres"
 }
