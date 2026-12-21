@@ -190,8 +190,7 @@ Click for the widget source.
     ### **WORK IN PROGRESS**
 -->
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 3.4.0 (2026-12-21)
 - (GermanBluefox) Added the state `player.unreach` (role `indicator.maintenance.unreach`, true = not reachable), the inverse of `player.reachable`, so the type-detector recognizes the reachability. `player.reachable` stays as it is (#655)
 - (GermanBluefox) Added the web component `<iob-spotify-player>` for vis-2, devices, admin and other hosts: a player in the look of the Spotify app with library, search, queue, likes and device selection
 - (GermanBluefox) The settings of the instance have tabs, one of them shows the player. Admin 8.3.10 or newer is required
@@ -222,10 +221,6 @@ Click for the widget source.
 * (GermanBluefox) State roles corrected according to the ioBroker role definitions (e.g. `text`, `indicator`, `json` instead of `value`), existing objects are updated on start (#628)
 * (GermanBluefox) Podcast episodes are shown in the player states (episode as track, show as album, publisher as artist); `player.playUri` also accepts single track or episode URIs like `spotify:episode:...` (#260)
 * (GermanBluefox) Timers and waits use the adapter methods (`this.setTimeout`, `this.delay`), so they are cleaned up when the adapter stops
-
-### 3.0.1 (2026-06-21)
-- (mcm1957) Linter issues fixed blocking release process
-- (mcm1957) Dependencies have been updated
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

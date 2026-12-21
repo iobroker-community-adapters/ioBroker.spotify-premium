@@ -1,4 +1,8 @@
 # Older changes
+## 3.0.1 (2026-06-21)
+- (mcm1957) Linter issues fixed blocking release process
+- (mcm1957) Dependencies have been updated
+
 ## 3.0.0 (2026-05-17)
 - (copilot) Adapter requires node.js >= 22 now
 - (@GermanBluefox) Updated packages
