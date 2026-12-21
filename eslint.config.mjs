@@ -15,6 +15,9 @@ export default [
             '*.config.mjs',
             'build',
             'admin/build',
+            // built from src-webcomponents, which has its own ESLint config
+            'admin/webcomponents/',
+            'src-webcomponents/',
             'admin/words.js',
             'admin/admin.d.ts',
             '**/adapter-config.d.ts'

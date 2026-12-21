@@ -31,6 +31,16 @@ No build step needed — `main.ts` runs directly.
   `spotifyError()` (HTTP status stays the message — other code checks `includes('404')` — body goes to `reason`/`detail`)
   and `messageError()` (answer `{error, reason, status}`). Handlers in `main.ts` `onMessage`/`searchCatalog`/
   `playOnDevice` (404 on a named device → transfer playback, retry once)/`fetchDevices`/`knownPlaylists`.
+- **src/lib/browse.ts** — pure helpers of the messages `getQueue`/`getLibrary`/`getContent`/`isSaved`/`setSaved` for the web
+  component: endpoints, scopes, answers without markup of Spotify. Handlers in `main.ts` (`readQueue`, `readLibrary`,
+  `readContent`, `readSaved`, `writeSaved`), cached with **src/lib/ttlCache.ts**; a missing scope answers
+  `INSUFFICIENT_SCOPE` and never disconnects the instance. The scopes are in `admin/jsonConfig.json`.
+- **src/lib/requestQueue.ts** — one request at a time to the Web API; interactive ones (commands, messages) overtake the
+  polling. A retry inside a running request must call `sendRequestDirect`, never the queue (it would wait for itself).
+- **src-webcomponents/** — `<iob-spotify-player>` (React from the host, `@iobroker/web-components`), an own package with
+  `check-ts`, `lint`, `demo` (invented data) and `build` → `admin/webcomponents/` (committed) + `common.webComponents`.
+  From the main folder: `npm run build:wc`. `test/testWebComponent.js` checks that manifest, states and messages fit.
+  Design rules of Spotify: covers uncropped, nothing on top of them, the logo is shown.
 - **src/lib/help.ts** — `COMMANDS` + `HELP` (`helpText(ns)` puts in the namespace) = answer of the message `help` for AI
   agents (`common.supportedMessages.help`, which also enables the messagebox). Keep in sync with `onMessage` and the
   listeners; `test/testHelp.js` checks the commands of `onMessage` and the listened states, `test/testMessages.js` the

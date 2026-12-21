@@ -1,0 +1,540 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ioBroker/web-components/main/schemas/manifest.json",
+    "manifestVersion": 1,
+    "tag": "iob-spotify-player",
+    "name": {
+        "en": "Spotify player",
+        "de": "Spotify-Player",
+        "ru": "Плеер Spotify",
+        "pt": "Leitor Spotify",
+        "nl": "Spotify-speler",
+        "fr": "Lecteur Spotify",
+        "it": "Lettore Spotify",
+        "es": "Reproductor de Spotify",
+        "pl": "Odtwarzacz Spotify",
+        "uk": "Плеєр Spotify",
+        "zh-cn": "Spotify 播放器"
+    },
+    "description": {
+        "en": "Player, library, search, queue and devices in the look of the Spotify app",
+        "de": "Player, Bibliothek, Suche, Warteschlange und Geräte im Aussehen der Spotify-App",
+        "ru": "Плеер, медиатека, поиск, очередь и устройства в стиле приложения Spotify",
+        "pt": "Leitor, biblioteca, pesquisa, fila e dispositivos com o aspeto da aplicação Spotify",
+        "nl": "Speler, bibliotheek, zoeken, wachtrij en apparaten in de stijl van de Spotify-app",
+        "fr": "Lecteur, bibliothèque, recherche, file d'attente et appareils dans le style de l'application Spotify",
+        "it": "Lettore, libreria, ricerca, coda e dispositivi nello stile dell'app Spotify",
+        "es": "Reproductor, biblioteca, búsqueda, cola y dispositivos con el aspecto de la aplicación de Spotify",
+        "pl": "Odtwarzacz, biblioteka, wyszukiwanie, kolejka i urządzenia w stylu aplikacji Spotify",
+        "uk": "Плеєр, медіатека, пошук, черга та пристрої у стилі застосунку Spotify",
+        "zh-cn": "Spotify 应用风格的播放器、音乐库、搜索、队列和设备"
+    },
+    "icon": "../spotify-premium.png",
+    "module": "spotify-player.js",
+    "size": {
+        "width": 400,
+        "height": 190
+    },
+    "settings": {
+        "type": "panel",
+        "items": {
+            "instance": {
+                "type": "instance",
+                "adapter": "spotify-premium",
+                "default": "spotify-premium.0",
+                "label": {
+                    "en": "Instance",
+                    "de": "Instanz",
+                    "ru": "Экземпляр",
+                    "pt": "Instância",
+                    "nl": "Instantie",
+                    "fr": "Instance",
+                    "it": "Istanza",
+                    "es": "Instancia",
+                    "pl": "Instancja",
+                    "uk": "Екземпляр",
+                    "zh-cn": "实例"
+                }
+            },
+            "layout": {
+                "type": "select",
+                "default": "auto",
+                "label": {
+                    "en": "Layout",
+                    "de": "Aufbau",
+                    "ru": "Вид",
+                    "pt": "Disposição",
+                    "nl": "Indeling",
+                    "fr": "Disposition",
+                    "it": "Disposizione",
+                    "es": "Disposición",
+                    "pl": "Układ",
+                    "uk": "Вигляд",
+                    "zh-cn": "布局"
+                },
+                "help": {
+                    "en": "Automatic: the element chooses by its size",
+                    "de": "Automatisch: das Element wählt nach seiner Größe",
+                    "ru": "Автоматически: элемент выбирает по своему размеру",
+                    "pt": "Automático: o elemento escolhe consoante o seu tamanho",
+                    "nl": "Automatisch: het element kiest op basis van de grootte",
+                    "fr": "Automatique : l'élément choisit selon sa taille",
+                    "it": "Automatico: l'elemento sceglie in base alle dimensioni",
+                    "es": "Automático: el elemento elige según su tamaño",
+                    "pl": "Automatycznie: element wybiera według rozmiaru",
+                    "uk": "Автоматично: елемент обирає за своїм розміром",
+                    "zh-cn": "自动：元素根据其大小选择"
+                },
+                "options": [
+                    {
+                        "value": "auto",
+                        "label": {
+                            "en": "Automatic",
+                            "de": "Automatisch",
+                            "ru": "Автоматически",
+                            "pt": "Automático",
+                            "nl": "Automatisch",
+                            "fr": "Automatique",
+                            "it": "Automatico",
+                            "es": "Automático",
+                            "pl": "Automatycznie",
+                            "uk": "Автоматично",
+                            "zh-cn": "自动"
+                        }
+                    },
+                    {
+                        "value": "bar",
+                        "label": {
+                            "en": "Bar",
+                            "de": "Leiste",
+                            "ru": "Панель",
+                            "pt": "Barra",
+                            "nl": "Balk",
+                            "fr": "Barre",
+                            "it": "Barra",
+                            "es": "Barra",
+                            "pl": "Pasek",
+                            "uk": "Панель",
+                            "zh-cn": "条形"
+                        }
+                    },
+                    {
+                        "value": "card",
+                        "label": {
+                            "en": "Card, cover on the left",
+                            "de": "Karte, Cover links",
+                            "ru": "Карточка, обложка слева",
+                            "pt": "Cartão, capa à esquerda",
+                            "nl": "Kaart, hoes links",
+                            "fr": "Carte, pochette à gauche",
+                            "it": "Scheda, copertina a sinistra",
+                            "es": "Tarjeta, portada a la izquierda",
+                            "pl": "Karta, okładka po lewej",
+                            "uk": "Картка, обкладинка зліва",
+                            "zh-cn": "卡片，封面在左"
+                        }
+                    },
+                    {
+                        "value": "tile",
+                        "label": {
+                            "en": "Tile, cover on top",
+                            "de": "Kachel, Cover oben",
+                            "ru": "Плитка, обложка сверху",
+                            "pt": "Mosaico, capa em cima",
+                            "nl": "Tegel, hoes boven",
+                            "fr": "Tuile, pochette en haut",
+                            "it": "Riquadro, copertina in alto",
+                            "es": "Mosaico, portada arriba",
+                            "pl": "Kafelek, okładka u góry",
+                            "uk": "Плитка, обкладинка зверху",
+                            "zh-cn": "磁贴，封面在上"
+                        }
+                    },
+                    {
+                        "value": "phone",
+                        "label": {
+                            "en": "Phone app",
+                            "de": "Handy-App",
+                            "ru": "Приложение для телефона",
+                            "pt": "Aplicação de telemóvel",
+                            "nl": "Telefoon-app",
+                            "fr": "Application mobile",
+                            "it": "App per telefono",
+                            "es": "Aplicación de móvil",
+                            "pl": "Aplikacja na telefon",
+                            "uk": "Застосунок для телефону",
+                            "zh-cn": "手机应用"
+                        }
+                    },
+                    {
+                        "value": "app",
+                        "label": {
+                            "en": "Desktop app",
+                            "de": "Desktop-App",
+                            "ru": "Приложение для компьютера",
+                            "pt": "Aplicação de computador",
+                            "nl": "Desktop-app",
+                            "fr": "Application de bureau",
+                            "it": "App desktop",
+                            "es": "Aplicación de escritorio",
+                            "pl": "Aplikacja na komputer",
+                            "uk": "Застосунок для комп'ютера",
+                            "zh-cn": "桌面应用"
+                        }
+                    }
+                ]
+            },
+            "background": {
+                "type": "select",
+                "default": "cover",
+                "label": {
+                    "en": "Background",
+                    "de": "Hintergrund",
+                    "ru": "Фон",
+                    "pt": "Fundo",
+                    "nl": "Achtergrond",
+                    "fr": "Arrière-plan",
+                    "it": "Sfondo",
+                    "es": "Fondo",
+                    "pl": "Tło",
+                    "uk": "Тло",
+                    "zh-cn": "背景"
+                },
+                "options": [
+                    {
+                        "value": "cover",
+                        "label": {
+                            "en": "Color of the cover",
+                            "de": "Farbe des Covers",
+                            "ru": "Цвет обложки",
+                            "pt": "Cor da capa",
+                            "nl": "Kleur van de hoes",
+                            "fr": "Couleur de la pochette",
+                            "it": "Colore della copertina",
+                            "es": "Color de la portada",
+                            "pl": "Kolor okładki",
+                            "uk": "Колір обкладинки",
+                            "zh-cn": "封面颜色"
+                        }
+                    },
+                    {
+                        "value": "dark",
+                        "label": {
+                            "en": "Dark",
+                            "de": "Dunkel",
+                            "ru": "Тёмный",
+                            "pt": "Escuro",
+                            "nl": "Donker",
+                            "fr": "Sombre",
+                            "it": "Scuro",
+                            "es": "Oscuro",
+                            "pl": "Ciemne",
+                            "uk": "Темне",
+                            "zh-cn": "深色"
+                        }
+                    },
+                    {
+                        "value": "transparent",
+                        "label": {
+                            "en": "Transparent",
+                            "de": "Transparent",
+                            "ru": "Прозрачный",
+                            "pt": "Transparente",
+                            "nl": "Transparant",
+                            "fr": "Transparent",
+                            "it": "Trasparente",
+                            "es": "Transparente",
+                            "pl": "Przezroczyste",
+                            "uk": "Прозоре",
+                            "zh-cn": "透明"
+                        }
+                    }
+                ]
+            },
+            "accent": {
+                "type": "color",
+                "label": {
+                    "en": "Accent color",
+                    "de": "Akzentfarbe",
+                    "ru": "Акцентный цвет",
+                    "pt": "Cor de destaque",
+                    "nl": "Accentkleur",
+                    "fr": "Couleur d'accent",
+                    "it": "Colore di accento",
+                    "es": "Color de acento",
+                    "pl": "Kolor akcentu",
+                    "uk": "Акцентний колір",
+                    "zh-cn": "强调色"
+                },
+                "help": {
+                    "en": "Of the active buttons; empty: the green of Spotify",
+                    "de": "Der aktiven Tasten; leer: das Grün von Spotify",
+                    "ru": "Активных кнопок; пусто: зелёный цвет Spotify",
+                    "pt": "Dos botões ativos; vazio: o verde do Spotify",
+                    "nl": "Van de actieve knoppen; leeg: het groen van Spotify",
+                    "fr": "Des boutons actifs ; vide : le vert de Spotify",
+                    "it": "Dei pulsanti attivi; vuoto: il verde di Spotify",
+                    "es": "De los botones activos; vacío: el verde de Spotify",
+                    "pl": "Aktywnych przycisków; puste: zieleń Spotify",
+                    "uk": "Активних кнопок; порожньо: зелений колір Spotify",
+                    "zh-cn": "活动按钮的颜色；留空：Spotify 绿色"
+                }
+            },
+            "browse": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Library, search and queue",
+                    "de": "Bibliothek, Suche und Warteschlange",
+                    "ru": "Медиатека, поиск и очередь",
+                    "pt": "Biblioteca, pesquisa e fila",
+                    "nl": "Bibliotheek, zoeken en wachtrij",
+                    "fr": "Bibliothèque, recherche et file d'attente",
+                    "it": "Libreria, ricerca e coda",
+                    "es": "Biblioteca, búsqueda y cola",
+                    "pl": "Biblioteka, wyszukiwanie i kolejka",
+                    "uk": "Медіатека, пошук і черга",
+                    "zh-cn": "音乐库、搜索和队列"
+                },
+                "help": {
+                    "en": "Without it only the player is shown. Small layouts open them in a dialog",
+                    "de": "Ohne wird nur der Player gezeigt. Kleine Aufbauten öffnen sie in einem Dialog",
+                    "ru": "Без этого виден только плеер. Маленькие виды открывают их в диалоге",
+                    "pt": "Sem isto, só é mostrado o leitor. As disposições pequenas abrem-nos numa janela",
+                    "nl": "Zonder dit wordt alleen de speler getoond. Kleine indelingen openen ze in een dialoog",
+                    "fr": "Sans cela, seul le lecteur est affiché. Les petites dispositions les ouvrent dans une fenêtre",
+                    "it": "Senza, viene mostrato solo il lettore. Le disposizioni piccole li aprono in una finestra",
+                    "es": "Sin esto, solo se muestra el reproductor. Las disposiciones pequeñas los abren en un diálogo",
+                    "pl": "Bez tego widać tylko odtwarzacz. Małe układy otwierają je w oknie dialogowym",
+                    "uk": "Без цього видно лише плеєр. Малі вигляди відкривають їх у діалозі",
+                    "zh-cn": "不勾选则只显示播放器。小布局会在对话框中打开它们"
+                }
+            },
+            "startPage": {
+                "type": "select",
+                "default": "now",
+                "hidden": "data.browse === false",
+                "label": {
+                    "en": "First page",
+                    "de": "Erste Seite",
+                    "ru": "Первая страница",
+                    "pt": "Primeira página",
+                    "nl": "Eerste pagina",
+                    "fr": "Première page",
+                    "it": "Prima pagina",
+                    "es": "Primera página",
+                    "pl": "Pierwsza strona",
+                    "uk": "Перша сторінка",
+                    "zh-cn": "首页"
+                },
+                "help": {
+                    "en": "Of the phone and the desktop app",
+                    "de": "Der Handy- und der Desktop-App",
+                    "ru": "Приложения для телефона и компьютера",
+                    "pt": "Da aplicação de telemóvel e de computador",
+                    "nl": "Van de telefoon- en de desktop-app",
+                    "fr": "De l'application mobile et de bureau",
+                    "it": "Dell'app per telefono e desktop",
+                    "es": "De la aplicación de móvil y de escritorio",
+                    "pl": "Aplikacji na telefon i na komputer",
+                    "uk": "Застосунку для телефону та комп'ютера",
+                    "zh-cn": "手机应用和桌面应用的首页"
+                },
+                "options": [
+                    {
+                        "value": "now",
+                        "label": {
+                            "en": "Player",
+                            "de": "Player",
+                            "ru": "Плеер",
+                            "pt": "Leitor",
+                            "nl": "Speler",
+                            "fr": "Lecteur",
+                            "it": "Lettore",
+                            "es": "Reproductor",
+                            "pl": "Odtwarzacz",
+                            "uk": "Плеєр",
+                            "zh-cn": "播放器"
+                        }
+                    },
+                    {
+                        "value": "home",
+                        "label": {
+                            "en": "Home",
+                            "de": "Start",
+                            "ru": "Главная",
+                            "pt": "Início",
+                            "nl": "Home",
+                            "fr": "Accueil",
+                            "it": "Home",
+                            "es": "Inicio",
+                            "pl": "Start",
+                            "uk": "Головна",
+                            "zh-cn": "主页"
+                        }
+                    },
+                    {
+                        "value": "search",
+                        "label": {
+                            "en": "Search",
+                            "de": "Suche",
+                            "ru": "Поиск",
+                            "pt": "Pesquisa",
+                            "nl": "Zoeken",
+                            "fr": "Recherche",
+                            "it": "Ricerca",
+                            "es": "Búsqueda",
+                            "pl": "Wyszukiwanie",
+                            "uk": "Пошук",
+                            "zh-cn": "搜索"
+                        }
+                    },
+                    {
+                        "value": "library",
+                        "label": {
+                            "en": "Library",
+                            "de": "Bibliothek",
+                            "ru": "Медиатека",
+                            "pt": "Biblioteca",
+                            "nl": "Bibliotheek",
+                            "fr": "Bibliothèque",
+                            "it": "Libreria",
+                            "es": "Biblioteca",
+                            "pl": "Biblioteka",
+                            "uk": "Медіатека",
+                            "zh-cn": "音乐库"
+                        }
+                    },
+                    {
+                        "value": "liked",
+                        "label": {
+                            "en": "Liked Songs",
+                            "de": "Lieblingssongs",
+                            "ru": "Любимые треки",
+                            "pt": "Músicas Curtidas",
+                            "nl": "Gelikete nummers",
+                            "fr": "Titres likés",
+                            "it": "Brani che ti piacciono",
+                            "es": "Canciones que te gustan",
+                            "pl": "Polubione utwory",
+                            "uk": "Вподобані треки",
+                            "zh-cn": "已点赞的歌曲"
+                        }
+                    },
+                    {
+                        "value": "queue",
+                        "label": {
+                            "en": "Queue",
+                            "de": "Warteschlange",
+                            "ru": "Очередь",
+                            "pt": "Fila",
+                            "nl": "Wachtrij",
+                            "fr": "File d'attente",
+                            "it": "Coda",
+                            "es": "Cola",
+                            "pl": "Kolejka",
+                            "uk": "Черга",
+                            "zh-cn": "播放队列"
+                        }
+                    }
+                ]
+            },
+            "showModes": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Shuffle and repeat",
+                    "de": "Zufall und Wiederholen",
+                    "ru": "Перемешивание и повтор",
+                    "pt": "Aleatório e repetir",
+                    "nl": "Shuffle en herhalen",
+                    "fr": "Aléatoire et répétition",
+                    "it": "Casuale e ripeti",
+                    "es": "Aleatorio y repetir",
+                    "pl": "Losowo i powtarzanie",
+                    "uk": "Перемішування та повтор",
+                    "zh-cn": "随机和循环"
+                }
+            },
+            "showVolume": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Volume",
+                    "de": "Lautstärke",
+                    "ru": "Громкость",
+                    "pt": "Volume",
+                    "nl": "Volume",
+                    "fr": "Volume",
+                    "it": "Volume",
+                    "es": "Volumen",
+                    "pl": "Głośność",
+                    "uk": "Гучність",
+                    "zh-cn": "音量"
+                }
+            },
+            "showLike": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Like and save",
+                    "de": "Liken und Speichern",
+                    "ru": "Лайки и сохранение",
+                    "pt": "Gostar e guardar",
+                    "nl": "Liken en opslaan",
+                    "fr": "Aimer et enregistrer",
+                    "it": "Mi piace e salva",
+                    "es": "Me gusta y guardar",
+                    "pl": "Polubienia i zapisywanie",
+                    "uk": "Вподобання та збереження",
+                    "zh-cn": "点赞和保存"
+                }
+            },
+            "showDevice": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Device selection",
+                    "de": "Geräteauswahl",
+                    "ru": "Выбор устройства",
+                    "pt": "Seleção de dispositivo",
+                    "nl": "Apparaatkeuze",
+                    "fr": "Choix de l'appareil",
+                    "it": "Scelta del dispositivo",
+                    "es": "Selección de dispositivo",
+                    "pl": "Wybór urządzenia",
+                    "uk": "Вибір пристрою",
+                    "zh-cn": "设备选择"
+                }
+            },
+            "device": {
+                "type": "text",
+                "label": {
+                    "en": "Preferred device",
+                    "de": "Bevorzugtes Gerät",
+                    "ru": "Предпочитаемое устройство",
+                    "pt": "Dispositivo preferido",
+                    "nl": "Voorkeursapparaat",
+                    "fr": "Appareil préféré",
+                    "it": "Dispositivo preferito",
+                    "es": "Dispositivo preferido",
+                    "pl": "Preferowane urządzenie",
+                    "uk": "Бажаний пристрій",
+                    "zh-cn": "首选设备"
+                },
+                "help": {
+                    "en": "Name or ID of the device that plays if none is active; empty: the player asks",
+                    "de": "Name oder ID des Geräts, das spielt, wenn keines aktiv ist; leer: der Player fragt",
+                    "ru": "Имя или ID устройства, которое играет, если нет активного; пусто: плеер спросит",
+                    "pt": "Nome ou ID do dispositivo que toca se nenhum estiver ativo; vazio: o leitor pergunta",
+                    "nl": "Naam of ID van het apparaat dat speelt als er geen actief is; leeg: de speler vraagt het",
+                    "fr": "Nom ou ID de l'appareil qui joue si aucun n'est actif ; vide : le lecteur demande",
+                    "it": "Nome o ID del dispositivo che suona se nessuno è attivo; vuoto: il lettore lo chiede",
+                    "es": "Nombre o ID del dispositivo que suena si no hay ninguno activo; vacío: el reproductor pregunta",
+                    "pl": "Nazwa lub ID urządzenia, które gra, gdy żadne nie jest aktywne; puste: odtwarzacz zapyta",
+                    "uk": "Ім'я або ID пристрою, який грає, якщо немає активного; порожньо: плеєр запитає",
+                    "zh-cn": "没有活动设备时播放的设备名称或 ID；留空：播放器会询问"
+                }
+            }
+        }
+    }
+}
