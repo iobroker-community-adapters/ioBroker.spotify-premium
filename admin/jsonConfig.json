@@ -73,7 +73,7 @@
             "saveTokenIn": "authorization.oauth2Tokens",
             "ownClientId": "client_id",
             "ownClientSecret": "client_secret",
-            "scope": "user-modify-playback-state user-read-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-read-private",
+            "scope": "user-modify-playback-state user-read-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-read-private user-library-read user-library-modify user-follow-read user-follow-modify user-read-recently-played user-top-read",
             "xs": 12,
             "sm": 12,
             "md": 12,

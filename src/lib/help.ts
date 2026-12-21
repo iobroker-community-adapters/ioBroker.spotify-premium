@@ -10,7 +10,13 @@ export const COMMANDS: { command: string; write: boolean }[] = [
     { command: 'search', write: false },
     { command: 'getDevices', write: false },
     { command: 'getPlaylists', write: false },
+    { command: 'getQueue', write: false },
+    { command: 'getLibrary', write: false },
+    { command: 'getContent', write: false },
+    { command: 'isSaved', write: false },
     { command: 'play', write: true },
+    { command: 'addToQueue', write: true },
+    { command: 'setSaved', write: true },
 ];
 
 export const HELP = `ioBroker.spotify-premium: controls the playback of a Spotify Premium account over the Spotify Web API (Spotify
@@ -39,6 +45,17 @@ Commands (sendTo spotify-premium.0; each answers, an error as {error, reason}):
   isRestricted, volume, supportsVolume}]}.
 - getPlaylists {search?}: the playlists of the account the adapter knows (playlists.*), {playlists: [{uri, id, name,
   ownerId, tracksTotal, image}]}; search keeps those whose name contains the text.
+- getQueue: {current, items}: what plays and what comes next, items as in search.
+- addToQueue {uri} (write): plays a track or an episode after the current one; {ok: true} or {error, reason}.
+- getLibrary {list, limit?, offset?}: the library of the user, {items, total?, next}. list: "tracks" (liked songs),
+  "albums", "artists" (followed), "shows", "recent" (played last), "topTracks" or "topArtists". next is the offset for
+  the following page, null at the end.
+- getContent {uri, limit?, offset?}: what is in a playlist, an album, a show (episodes) or by an artist (albums),
+  {item, items, total?, next}; for an artist also tracks: some songs. restricted true: Spotify shows only the name.
+- isSaved {uris}: {saved: {<uri>: true / false}}: liked songs, saved albums and shows, followed artists; at most 40.
+- setSaved {uris, saved?} (write): likes, saves or follows, saved false undoes it; {ok: true, saved}.
+  Reason INSUFFICIENT_SCOPE (getLibrary, isSaved, setSaved): the user has to authorize the instance again, because it
+  was authorized before the adapter asked for this access.
 
 States (spotify-premium.0.*): write the commands with ack false; they are not acknowledged and give no error back
 (errors go to the log). About 1 s after a command the adapter reads the playback into player.* (else it polls it
@@ -98,6 +115,7 @@ How to talk to the user:
   item. "Music of <artist>": search type artist, play its uri. The user's playlists: getPlaylists (or playlists.*) by
   name, else search type playlist. Say what you picked when you play it; if it was the wrong one, offer the next
   items of the search.
+- Like or remove songs (setSaved) only on the user's request.
 - Play, pause, skip and change the volume only on the user's request: it is the user's account (it also changes
   what plays on the phone). Loud (volume above about 50) only when asked.
 - After a command read player.* again (a few seconds later) before saying that it plays.

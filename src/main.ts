@@ -9,13 +9,32 @@ import type { SpotifyPremiumAdapterConfig } from './types';
 import Cache, { type ListenerParameter } from './lib/cache';
 import { isEmpty, removeNameSpace } from './lib/utils';
 import { COMMANDS, helpText } from './lib/help';
+import { RequestQueue } from './lib/requestQueue';
+import { TtlCache } from './lib/ttlCache';
+import {
+    contentRequests,
+    isBrowseEndpoint,
+    libraryRequest,
+    normalizeContentItems,
+    normalizeLibrary,
+    normalizeQueue,
+    savedScopes,
+    savedUris,
+    type ContentAnswer,
+    type ContentRequest,
+    type ItemPage,
+    type LibraryRequest,
+    type SavedRequest,
+} from './lib/browse';
 import {
     cleanDeviceId,
     findDevice,
     fold,
     messageError,
     normalizeDevices,
+    normalizeItem,
     normalizeSearchResult,
+    parseSpotifyUri,
     playBody,
     searchParams,
     spotifyError,
@@ -431,50 +450,6 @@ interface SpotifyCommandTracks {
     total: number;
 }
 
-// Request queue to prevent rate limiting (429 errors)
-class RequestQueue {
-    private queue: { fn: () => Promise<any>; resolve: (result: any) => void; reject: (error: Error) => void }[] = [];
-    private isProcessing = false;
-    private minDelayMs = 2500; // Minimum delay between requests in milliseconds (~0.4 req/sec = ~24 req/min, ultra-conservative for Spotify)
-
-    constructor(private readonly adapter: ioBroker.Adapter) {}
-
-    add(fn: () => Promise<any>): Promise<void> {
-        return new Promise<void>((resolve, reject) => {
-            this.queue.push({ fn, resolve, reject });
-            this.process();
-        });
-    }
-
-    process(): void {
-        if (this.isProcessing || this.queue.length === 0) {
-            return;
-        }
-
-        this.isProcessing = true;
-        const item = this.queue.shift();
-        const { fn, resolve, reject } = item!;
-
-        fn()
-            .then(result => {
-                resolve(result);
-                // Small delay to prevent rate limiting
-                this.adapter.setTimeout(() => {
-                    this.isProcessing = false;
-                    this.process();
-                }, this.minDelayMs);
-            })
-            .catch(error => {
-                reject(error);
-                // Small delay even on error to prevent rate limiting
-                this.adapter.setTimeout(() => {
-                    this.isProcessing = false;
-                    this.process();
-                }, this.minDelayMs);
-            });
-    }
-}
-
 const TOKEN_REFRESH_SKEW_MS = 10 * 60 * 1000; // Refresh 10 minutes before expiry
 const TOKEN_REFRESH_MIN_DELAY_MS = 30 * 1000; // Avoid immediate refresh loops
 const TOKEN_REFRESH_RETRY_DELAY_MS = 60 * 1000; // Retry quickly on transient network failures
@@ -593,6 +568,14 @@ export class SpotifyPremiumAdapter extends Adapter {
     private tooManyRequests = false;
     private refreshTokenInFlight: Promise<AccessTokens> | null = null;
     private requestQueue: RequestQueue = new RequestQueue(this);
+    /** When the last command (play, next, volume, ...) was sent to Spotify */
+    private lastCommandTs = 0;
+    /** Answers for the messages getLibrary, getContent and getQueue */
+    private readonly browseCache = new TtlCache();
+    /** What isSaved and setSaved know: URI -> liked, saved or followed */
+    private readonly savedItems = new TtlCache(2000);
+    /** OAuth scopes the token does not have: not asked again until the user authorizes the adapter again */
+    private readonly missingScopes = new Set<string>();
     private readonly cache = new Cache(this);
 
     public constructor(options: Partial<AdapterOptions> = {}) {
@@ -967,17 +950,36 @@ export class SpotifyPremiumAdapter extends Adapter {
         }, delayMs);
     }
 
+    /**
+     * Send a request to the Spotify Web API
+     *
+     * All requests go through one queue to prevent Spotify rate limiting (429 errors). What a user waits for goes before
+     * the polling.
+     *
+     * @param endpoint path and query
+     * @param method GET, PUT, POST or DELETE
+     * @param sendBody JSON text or empty
+     * @param delayAccepted true if the answer 202 is fine
+     * @param interactive a user waits for it; every command is
+     */
     sendRequest<T>(
         endpoint: string,
         method: string,
         sendBody: string,
         delayAccepted?: boolean,
-        tokenRefreshAttempted?: boolean,
+        interactive = method !== 'GET',
     ): Promise<T> {
-        // Queue all requests to prevent Spotify rate limiting (429 errors)
-        return this.requestQueue.add(() =>
-            this.sendRequestDirect(endpoint, method, sendBody, delayAccepted, tokenRefreshAttempted),
-        ) as Promise<T>;
+        if (interactive && this.tooManyRequests) {
+            // the queue stands still until Spotify takes requests again: a command that comes minutes later helps nobody
+            return Promise.reject(new Error('429'));
+        }
+        if (method !== 'GET') {
+            this.lastCommandTs = Date.now();
+        }
+        return this.requestQueue.add(
+            () => this.sendRequestDirect(endpoint, method, sendBody, delayAccepted) as Promise<T>,
+            interactive,
+        );
     }
 
     async sendRequestDirect(
@@ -1080,7 +1082,7 @@ export class SpotifyPremiumAdapter extends Adapter {
                                 this.cache.setValue('player.reachable', true),
                                 this.cache.setValue('player.unreach', false),
                             ]);
-                            const data = await this.sendRequest(endpoint, method, sendBody, delayAccepted, true);
+                            const data = await this.sendRequestDirect(endpoint, method, sendBody, delayAccepted, true);
                             this.log.info(`Request retry after token refresh successful for ${endpoint}`);
                             return data;
                         } catch (err) {
@@ -1112,7 +1114,13 @@ export class SpotifyPremiumAdapter extends Adapter {
                                 this.cache.setValue('player.reachable', true),
                                 this.cache.setValue('player.unreach', false),
                             ]);
-                            const result = await this.sendRequest(endpoint, method, sendBody, delayAccepted, true);
+                            const result = await this.sendRequestDirect(
+                                endpoint,
+                                method,
+                                sendBody,
+                                delayAccepted,
+                                true,
+                            );
                             this.log.debug('data with new token');
                             return result;
                         } catch (err) {
@@ -1145,6 +1153,11 @@ export class SpotifyPremiumAdapter extends Adapter {
                         this.log.debug(
                             `${endpoint}: ${parsedBody.error.message || 'player command failed'} (${parsedBody.error.reason})`,
                         );
+                        throw spotifyError(statusCode, parsedBody);
+                    } else if (statusCode === 403 && isBrowseEndpoint(endpoint)) {
+                        // Spotify does not give this one thing (e.g. the token has no scope for the library): playback and
+                        // polling go on, so the instance stays connected
+                        this.log.debug(`${endpoint}: 403 ${parsedBody.error?.message || ''}`);
                         throw spotifyError(statusCode, parsedBody);
                     } else {
                         if (statusCode === 401 && tokenRefreshAttempted) {
@@ -1184,7 +1197,13 @@ export class SpotifyPremiumAdapter extends Adapter {
                         return null;
                     }
                     this.tooManyRequests = false;
-                    return await this.sendRequest(endpoint, method, sendBody, delayAccepted);
+                    return await this.sendRequestDirect(
+                        endpoint,
+                        method,
+                        sendBody,
+                        delayAccepted,
+                        tokenRefreshAttempted,
+                    );
                 }
 
                 default: {
@@ -1380,7 +1399,7 @@ export class SpotifyPremiumAdapter extends Adapter {
         const isDeviceRestricted = data.device?.is_restricted || false;
         const deviceName = data.device?.name || '';
         const deviceType = data.device?.type || '';
-        const deviceVolume = data.device?.volume_percent || 100;
+        const deviceVolume = data.device?.volume_percent ?? 100;
         const isPlaying = data.is_playing || false;
         const duration = data.item?.duration_ms || 0;
         let type = data.context?.type || '';
@@ -2731,6 +2750,9 @@ export class SpotifyPremiumAdapter extends Adapter {
                 '/v1/me/player?additional_types=episode',
                 'GET',
                 '',
+                false,
+                // after a command the user waits for the new title
+                Date.now() - this.lastCommandTs < 3000,
             );
             void this.createPlaybackInfo(data);
             if (!noReschedule) {
@@ -2929,6 +2951,10 @@ export class SpotifyPremiumAdapter extends Adapter {
 
     async listenOnAuthorized(obj: ListenerParameter): Promise<void> {
         if (obj.state.val) {
+            // the new token may have more scopes, or belong to another account
+            this.missingScopes.clear();
+            this.browseCache.clear();
+            this.savedItems.clear();
             const wasConnected = this.cache.getValue('info.connection');
             let expiresAtMs = 0;
             try {
@@ -3385,6 +3411,24 @@ export class SpotifyPremiumAdapter extends Adapter {
             case 'getDevices':
                 run(async () => ({ devices: await this.fetchDevices() }));
                 break;
+            case 'getQueue':
+                run(() => this.readQueue());
+                break;
+            case 'addToQueue':
+                run(() => this.addToQueue(typeof message === 'string' ? { uri: message } : message));
+                break;
+            case 'getLibrary':
+                run(() => this.readLibrary(typeof message === 'string' ? { list: message } : message));
+                break;
+            case 'getContent':
+                run(() => this.readContent(typeof message === 'string' ? { uri: message } : message));
+                break;
+            case 'isSaved':
+                run(() => this.readSaved(typeof message === 'string' ? { uri: message } : message));
+                break;
+            case 'setSaved':
+                run(() => this.writeSaved(typeof message === 'string' ? { uri: message } : message));
+                break;
             case 'getPlaylists':
                 reply({ playlists: this.knownPlaylists(typeof message === 'string' ? message : message?.search) });
                 break;
@@ -3406,7 +3450,13 @@ export class SpotifyPremiumAdapter extends Adapter {
         if ('error' in parsed) {
             return parsed;
         }
-        const data = await this.sendRequest<any>(`/v1/search?${querystring.stringify(parsed.params)}`, 'GET', '');
+        const data = await this.sendRequest<any>(
+            `/v1/search?${querystring.stringify(parsed.params)}`,
+            'GET',
+            '',
+            false,
+            true,
+        );
         return { items: normalizeSearchResult(data, parsed.types) };
     }
 
@@ -3414,11 +3464,196 @@ export class SpotifyPremiumAdapter extends Adapter {
      * The Spotify Connect devices, asked from Spotify now; the states are updated on the way.
      */
     async fetchDevices(): Promise<DeviceInfo[]> {
-        const data = await this.sendRequest<SpotifyCommandDevices>('/v1/me/player/devices', 'GET', '');
+        const data = await this.sendRequest<SpotifyCommandDevices>('/v1/me/player/devices', 'GET', '', false, true);
         // before reloadDevices(): it changes the ids in data
         const devices = normalizeDevices(data);
         this.reloadDevices(data).catch(e => this.log.debug(`Cannot update the device states: ${e}`));
         return devices;
+    }
+
+    /**
+     * Send a request for a message that shows or changes the library
+     *
+     * @param endpoint path and query
+     * @param method GET, PUT or DELETE
+     * @param scopes the OAuth scopes Spotify needs for it
+     */
+    async sendBrowseRequest(endpoint: string, method: 'GET' | 'PUT' | 'DELETE', scopes: string[]): Promise<any> {
+        const noScope = (): Error & { status: number; reason: string } =>
+            Object.assign(
+                new Error(`Authorize the adapter again in its settings: it has no access (${scopes.join(', ')}) yet`),
+                { status: 403, reason: 'INSUFFICIENT_SCOPE' },
+            );
+        if (scopes.some(scope => this.missingScopes.has(scope))) {
+            throw noScope();
+        }
+        try {
+            return await this.sendRequest<any>(endpoint, method, '', true, true);
+        } catch (err) {
+            if (messageError(err).reason === 'INSUFFICIENT_SCOPE') {
+                scopes.forEach(scope => this.missingScopes.add(scope));
+                throw noScope();
+            }
+            if (err?.status === 404) {
+                throw Object.assign(new Error('Spotify does not give access to this'), {
+                    status: 404,
+                    reason: 'NOT_FOUND',
+                });
+            }
+            if (err?.message === PLAYLIST_NOT_ACCESSIBLE) {
+                throw Object.assign(new Error('Spotify does not show the tracks of this playlist'), {
+                    status: 403,
+                    reason: 'NOT_ACCESSIBLE',
+                });
+            }
+            throw err;
+        }
+    }
+
+    /**
+     * What plays and what comes next (message `getQueue`)
+     */
+    readQueue(): Promise<{ current: SearchItem | null; items: SearchItem[] }> {
+        // the track is part of the key: with the next one the queue is another
+        const track = String(this.cache.getValue('player.trackId')?.val ?? '');
+        return this.browseCache.get(`queue:${track}`, 10000, async () =>
+            normalizeQueue(await this.sendBrowseRequest('/v1/me/player/queue', 'GET', ['user-read-playback-state'])),
+        );
+    }
+
+    /**
+     * Play a track or an episode after the current one (message `addToQueue`)
+     *
+     * @param req uri
+     */
+    async addToQueue(req: { uri?: string } | null | undefined): Promise<{ ok: true } | MessageError> {
+        const parsed = parseSpotifyUri(req?.uri);
+        if (!parsed || (parsed.type !== 'track' && parsed.type !== 'episode')) {
+            return { error: `Not the URI of a track or an episode: ${String(req?.uri)}`, reason: 'BAD_REQUEST' };
+        }
+        // without device: Spotify adds it to the queue of the active one
+        await this.sendRequest(`/v1/me/player/queue?${querystring.stringify({ uri: parsed.uri })}`, 'POST', '', true);
+        this.browseCache.clear('queue:');
+        return { ok: true };
+    }
+
+    /**
+     * A list of the library: liked songs, saved albums, followed artists, ... (message `getLibrary`)
+     *
+     * @param req list, limit, offset
+     */
+    async readLibrary(req: LibraryRequest | null | undefined): Promise<ItemPage | MessageError> {
+        const request = libraryRequest(req);
+        if ('error' in request) {
+            return request;
+        }
+        return this.browseCache.get(`library:${request.endpoint}`, request.ttlMs, async () =>
+            normalizeLibrary(request, await this.sendBrowseRequest(request.endpoint, 'GET', [request.scope])),
+        );
+    }
+
+    /**
+     * What is in a playlist, an album, an artist or a show (message `getContent`)
+     *
+     * The first page brings `item` (name, picture, ...), that of an artist some `tracks` too: Spotify removed the top
+     * tracks of an artist in February 2026, so they come from the search.
+     *
+     * @param req uri, limit, offset
+     */
+    async readContent(req: ContentRequest | null | undefined): Promise<ContentAnswer | MessageError> {
+        const request = contentRequests(req);
+        if ('error' in request) {
+            return request;
+        }
+        const { type, uri, header, items } = request;
+        const ask = <T>(endpoint: string, scope: string, read: (data: any) => T): Promise<T> =>
+            this.browseCache.get(`content:${endpoint}`, items.ttlMs, async () =>
+                read(await this.sendBrowseRequest(endpoint, 'GET', scope ? [scope] : [])),
+            );
+        const page: Promise<ContentAnswer> = ask(items.endpoint, items.scope, data =>
+            normalizeContentItems(request, data),
+        ).catch(err => {
+            if (type === 'playlist' && ['NOT_ACCESSIBLE', 'NOT_FOUND'].includes(err?.reason)) {
+                // Spotify keeps the tracks of this playlist to itself, but it can be played as a whole
+                return { items: [], next: null, restricted: true };
+            }
+            throw err;
+        });
+        if (items.offset) {
+            return page;
+        }
+        const [item, first] = await Promise.all([ask(header, '', data => normalizeItem(type, data)), page]);
+        const answer: ContentAnswer = { ...first };
+        if (item) {
+            answer.item = item;
+            if (type === 'artist') {
+                const search = searchParams({ artist: item.name, type: 'track', limit: 10 });
+                if (!('error' in search)) {
+                    // the albums are worth showing without the tracks too
+                    const tracks = await ask(`/v1/search?${querystring.stringify(search.params)}`, '', data =>
+                        normalizeSearchResult(data, ['track']),
+                    ).catch((): SearchItem[] => []);
+                    answer.tracks = tracks.filter(track => track.artistUris?.includes(uri));
+                }
+            }
+        }
+        return answer;
+    }
+
+    /**
+     * Which of these are in the library of the user (message `isSaved`)
+     *
+     * @param req uri or uris, at most 40
+     */
+    async readSaved(req: SavedRequest | null | undefined): Promise<{ saved: Record<string, boolean> } | MessageError> {
+        const uris = savedUris(req);
+        if (!Array.isArray(uris)) {
+            return uris;
+        }
+        const ttlMs = 10 * 60 * 1000;
+        // asked with the first URI that is not known, for all of them
+        let request: Promise<any> | undefined;
+        const unknown: string[] = [];
+        const answers = uris.map(uri =>
+            this.savedItems.get<boolean>(uri, ttlMs, async () => {
+                const index = unknown.push(uri) - 1;
+                // all URIs are collected before the request is sent
+                request ||= Promise.resolve().then(() =>
+                    this.sendBrowseRequest(
+                        `/v1/me/library/contains?${querystring.stringify({ uris: unknown.join(',') })}`,
+                        'GET',
+                        savedScopes(unknown, false),
+                    ),
+                );
+                return !!(await request)?.[index];
+            }),
+        );
+        const values = await Promise.all(answers);
+        return { saved: Object.fromEntries(uris.map((uri, i) => [uri, values[i]])) };
+    }
+
+    /**
+     * Like a song, save an album or a show, follow an artist, or undo it (message `setSaved`)
+     *
+     * @param req uri or uris, saved = false to remove
+     */
+    async writeSaved(req: SavedRequest | null | undefined): Promise<{ ok: true; saved: boolean } | MessageError> {
+        const uris = savedUris(req);
+        if (!Array.isArray(uris)) {
+            return uris;
+        }
+        const saved = req?.saved !== false;
+        await this.sendBrowseRequest(
+            `/v1/me/library?${querystring.stringify({ uris: uris.join(',') })}`,
+            saved ? 'PUT' : 'DELETE',
+            savedScopes(uris, true),
+        );
+        for (const uri of uris) {
+            this.savedItems.clear(uri);
+            void this.savedItems.get(uri, 10 * 60 * 1000, () => Promise.resolve(saved));
+        }
+        this.browseCache.clear('library:');
+        return { ok: true, saved };
     }
 
     /**
@@ -3548,6 +3783,8 @@ export class SpotifyPremiumAdapter extends Adapter {
         this.artistImageUrlCache = {};
         this.playlistCache = {};
         this.playlistFetchCooldown.clear();
+        this.browseCache.clear();
+        this.savedItems.clear();
         if (this.application.cacheClearHandle) {
             this.clearTimeout(this.application.cacheClearHandle);
             this.application.cacheClearHandle = undefined;

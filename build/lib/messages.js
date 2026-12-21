@@ -187,6 +187,18 @@ function names(list) {
     const result = list.map(item => text(item?.name)).filter(Boolean);
     return result.length ? result : undefined;
 }
+/**
+ * The URIs that belong to `names()`; nothing if one is missing
+ *
+ * @param list artists of Spotify
+ */
+function uris(list) {
+    if (!Array.isArray(list)) {
+        return undefined;
+    }
+    const result = list.filter(item => text(item?.name)).map(item => text(item.uri));
+    return result.length && result.every(Boolean) ? result : undefined;
+}
 function setIf(item, key, value) {
     if (value !== undefined && value !== null && value !== '') {
         item[key] = value;
@@ -207,7 +219,9 @@ function normalizeItem(type, raw) {
     switch (type) {
         case 'track':
             setIf(item, 'artists', names(raw.artists));
+            setIf(item, 'artistUris', uris(raw.artists));
             setIf(item, 'album', text(raw.album?.name));
+            setIf(item, 'albumUri', text(raw.album?.uri));
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.album?.release_date));
@@ -215,6 +229,7 @@ function normalizeItem(type, raw) {
             break;
         case 'album':
             setIf(item, 'artists', names(raw.artists));
+            setIf(item, 'artistUris', uris(raw.artists));
             setIf(item, 'releaseDate', text(raw.release_date));
             setIf(item, 'totalTracks', typeof raw.total_tracks === 'number' ? raw.total_tracks : undefined);
             setIf(item, 'image', pickImage(raw.images));
@@ -237,10 +252,12 @@ function normalizeItem(type, raw) {
             setIf(item, 'image', pickImage(raw.images));
             break;
         case 'episode':
+            setIf(item, 'album', text(raw.show?.name));
+            setIf(item, 'albumUri', text(raw.show?.uri));
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.release_date));
-            setIf(item, 'image', pickImage(raw.images));
+            setIf(item, 'image', pickImage(raw.images) || pickImage(raw.show?.images));
             break;
         case 'audiobook':
             setIf(item, 'artists', names(raw.authors));
@@ -468,7 +485,8 @@ function messageError(err) {
         result.reason = 'NOT_AUTHORIZED';
     }
     else if (status === 403) {
-        result.reason = 'FORBIDDEN';
+        // the user authorized the adapter before it asked for this scope
+        result.reason = /insufficient client scope/i.test(err?.detail || '') ? 'INSUFFICIENT_SCOPE' : 'FORBIDDEN';
     }
     if (!err?.detail) {
         if (status === 404) {
