@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>iob-spotify-player</title>
+        <style>
+            body {
+                margin: 0;
+                padding: 16px;
+                font-family: Arial, sans-serif;
+                background: #3a3f44;
+                color: #ddd;
+            }
+            body.light {
+                background: #f2f2f2;
+                color: #333;
+            }
+            #all {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 16px;
+                align-items: flex-start;
+            }
+            figure {
+                margin: 0;
+            }
+            figcaption {
+                font-size: 11px;
+                margin-bottom: 4px;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="all"></div>
+        <script type="module" src="./main.ts"></script>
+    </body>
+</html>

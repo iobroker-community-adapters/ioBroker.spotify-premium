@@ -1,172 +1,198 @@
 {
-    "type": "panel",
+    "type": "tabs",
     "i18n": true,
     "items": {
-        "_instructions": {
-            "type": "header",
-            "text": "manual0",
-            "size": 4,
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_step1": {
-            "type": "staticText",
-            "text": "manual1",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_picture1": {
-            "type": "staticImage",
-            "showInDialog": true,
-            "src": "create_app.png",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_step2": {
-            "type": "staticText",
-            "text": "manual2",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_step3": {
-            "type": "staticText",
-            "text": "manual3",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_step4": {
-            "type": "staticText",
-            "text": "manual4",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_step5": {
-            "type": "staticText",
-            "text": "manual5",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "_oauth": {
-            "type": "oauth2",
-            "identifier": "spotify",
-            "saveTokenIn": "authorization.oauth2Tokens",
-            "ownClientId": "client_id",
-            "ownClientSecret": "client_secret",
-            "scope": "user-modify-playback-state user-read-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-read-private",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "delete_devices": {
-            "newLine": true,
-            "type": "checkbox",
-            "label": "deleteDevices",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "delete_playlists": {
-            "type": "checkbox",
-            "label": "deletePlaylists",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "keep_shuffle_state": {
-            "newLine": true,
-            "type": "checkbox",
-            "label": "keepShuffleState",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "defaultShuffle": {
-            "type": "select",
-            "label": "defaultShuffle",
-            "options": [
-                {
-                    "value": "on",
-                    "label": "on"
+        "_settings": {
+            "type": "panel",
+            "label": "tabSettings",
+            "items": {
+                "_instructions": {
+                    "type": "header",
+                    "text": "manual0",
+                    "size": 4,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
-                {
-                    "value": "off",
-                    "label": "off"
+                "_step1": {
+                    "type": "staticText",
+                    "text": "manual1",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_picture1": {
+                    "type": "staticImage",
+                    "showInDialog": true,
+                    "src": "create_app.png",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_step2": {
+                    "type": "staticText",
+                    "text": "manual2",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_step3": {
+                    "type": "staticText",
+                    "text": "manual3",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_step4": {
+                    "type": "staticText",
+                    "text": "manual4",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_step5": {
+                    "type": "staticText",
+                    "text": "manual5",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_oauth": {
+                    "type": "oauth2",
+                    "identifier": "spotify",
+                    "saveTokenIn": "authorization.oauth2Tokens",
+                    "ownClientId": "client_id",
+                    "ownClientSecret": "client_secret",
+                    "scope": "user-modify-playback-state user-read-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-read-private user-library-read user-library-modify user-follow-read user-follow-modify user-read-recently-played user-top-read",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "delete_devices": {
+                    "newLine": true,
+                    "type": "checkbox",
+                    "label": "deleteDevices",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "delete_playlists": {
+                    "type": "checkbox",
+                    "label": "deletePlaylists",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "keep_shuffle_state": {
+                    "newLine": true,
+                    "type": "checkbox",
+                    "label": "keepShuffleState",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "defaultShuffle": {
+                    "type": "select",
+                    "label": "defaultShuffle",
+                    "options": [
+                        {
+                            "value": "on",
+                            "label": "on"
+                        },
+                        {
+                            "value": "off",
+                            "label": "off"
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "status_interval": {
+                    "newLine": true,
+                    "type": "number",
+                    "label": "statusIntervalLabel",
+                    "tooltip": "statusInterval",
+                    "help": "statusIntervalHelp",
+                    "unit": "seconds",
+                    "min": 1,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "device_interval": {
+                    "type": "number",
+                    "label": "deviceIntervalLabel",
+                    "tooltip": "deviceInterval",
+                    "help": "deviceIntervalHelp",
+                    "unit": "minutes",
+                    "min": 1,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "playlist_interval": {
+                    "type": "number",
+                    "label": "playlistIntervalLabel",
+                    "tooltip": "playlistInterval",
+                    "help": "playlistIntervalHelp",
+                    "unit": "minutes",
+                    "min": 1,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 }
-            ],
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
+            }
         },
-        "status_interval": {
-            "newLine": true,
-            "type": "number",
-            "label": "statusIntervalLabel",
-            "tooltip": "statusInterval",
-            "help": "statusIntervalHelp",
-            "unit": "seconds",
-            "min": 1,
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "device_interval": {
-            "type": "number",
-            "label": "deviceIntervalLabel",
-            "tooltip": "deviceInterval",
-            "help": "deviceIntervalHelp",
-            "unit": "minutes",
-            "min": 1,
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
-        },
-        "playlist_interval": {
-            "type": "number",
-            "label": "playlistIntervalLabel",
-            "tooltip": "playlistInterval",
-            "help": "playlistIntervalHelp",
-            "unit": "minutes",
-            "min": 1,
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
+        "_player": {
+            "type": "panel",
+            "label": "tabPlayer",
+            "items": {
+                "_webComponent": {
+                    "type": "custom",
+                    "webComponent": "webcomponents/spotify-player.json",
+                    "settings": {
+                        "instance": "spotify-premium.${_instance}"
+                    },
+                    "height": "max(480px, calc(100vh - 260px))",
+                    "help": "playerHelp",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
         }
     }
 }

@@ -41,8 +41,12 @@ export interface SearchItem {
     name: string;
     /** track, album: the names of the artists; audiobook: the authors */
     artists?: string[];
-    /** track: the name of the album */
+    /** track, album: the URIs of the artists, in the order of `artists` */
+    artistUris?: string[];
+    /** track: the name of the album; episode: the name of the show, if Spotify tells it */
     album?: string;
+    /** track: the URI of the album; episode: of the show */
+    albumUri?: string;
     durationMs?: number;
     explicit?: boolean;
     releaseDate?: string;
@@ -279,6 +283,19 @@ function names(list: unknown): string[] | undefined {
     return result.length ? result : undefined;
 }
 
+/**
+ * The URIs that belong to `names()`; nothing if one is missing
+ *
+ * @param list artists of Spotify
+ */
+function uris(list: unknown): string[] | undefined {
+    if (!Array.isArray(list)) {
+        return undefined;
+    }
+    const result = list.filter(item => text(item?.name)).map(item => text(item.uri));
+    return result.length && result.every(Boolean) ? result : undefined;
+}
+
 function setIf<K extends keyof SearchItem>(
     item: SearchItem,
     key: K,
@@ -304,7 +321,9 @@ export function normalizeItem(type: SearchType, raw: any): SearchItem | null {
     switch (type) {
         case 'track':
             setIf(item, 'artists', names(raw.artists));
+            setIf(item, 'artistUris', uris(raw.artists));
             setIf(item, 'album', text(raw.album?.name));
+            setIf(item, 'albumUri', text(raw.album?.uri));
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.album?.release_date));
@@ -312,6 +331,7 @@ export function normalizeItem(type: SearchType, raw: any): SearchItem | null {
             break;
         case 'album':
             setIf(item, 'artists', names(raw.artists));
+            setIf(item, 'artistUris', uris(raw.artists));
             setIf(item, 'releaseDate', text(raw.release_date));
             setIf(item, 'totalTracks', typeof raw.total_tracks === 'number' ? raw.total_tracks : undefined);
             setIf(item, 'image', pickImage(raw.images));
@@ -334,10 +354,12 @@ export function normalizeItem(type: SearchType, raw: any): SearchItem | null {
             setIf(item, 'image', pickImage(raw.images));
             break;
         case 'episode':
+            setIf(item, 'album', text(raw.show?.name));
+            setIf(item, 'albumUri', text(raw.show?.uri));
             setIf(item, 'durationMs', typeof raw.duration_ms === 'number' ? raw.duration_ms : undefined);
             setIf(item, 'explicit', typeof raw.explicit === 'boolean' ? raw.explicit : undefined);
             setIf(item, 'releaseDate', text(raw.release_date));
-            setIf(item, 'image', pickImage(raw.images));
+            setIf(item, 'image', pickImage(raw.images) || pickImage(raw.show?.images));
             break;
         case 'audiobook':
             setIf(item, 'artists', names(raw.authors));
@@ -490,17 +512,15 @@ export function normalizeDevices(data: any): DeviceInfo[] {
     const list = Array.isArray(data?.devices) ? data.devices : [];
     return list
         .filter((d: any) => d && typeof d === 'object' && d.id)
-        .map(
-            (d: any): DeviceInfo => ({
-                id: cleanDeviceId(String(d.id)),
-                name: text(d.name),
-                type: text(d.type),
-                isActive: !!d.is_active,
-                isRestricted: !!d.is_restricted,
-                volume: typeof d.volume_percent === 'number' ? d.volume_percent : null,
-                supportsVolume: d.supports_volume !== false,
-            }),
-        );
+        .map((d: any): DeviceInfo => ({
+            id: cleanDeviceId(String(d.id)),
+            name: text(d.name),
+            type: text(d.type),
+            isActive: !!d.is_active,
+            isRestricted: !!d.is_restricted,
+            volume: typeof d.volume_percent === 'number' ? d.volume_percent : null,
+            supportsVolume: d.supports_volume !== false,
+        }));
 }
 
 /**
@@ -575,7 +595,8 @@ export function messageError(err: any): MessageError {
     } else if (status === 401) {
         result.reason = 'NOT_AUTHORIZED';
     } else if (status === 403) {
-        result.reason = 'FORBIDDEN';
+        // the user authorized the adapter before it asked for this scope
+        result.reason = /insufficient client scope/i.test(err?.detail || '') ? 'INSUFFICIENT_SCOPE' : 'FORBIDDEN';
     }
     if (!err?.detail) {
         if (status === 404) {

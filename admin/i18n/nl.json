@@ -32,6 +32,7 @@
   "off": "uit",
   "on": "aan",
   "on save adapter restarts with new config immediately": "on save-adapter wordt onmiddellijk opnieuw opgestart met nieuwe config",
+  "playerHelp": "Dezelfde speler is beschikbaar als widget in vis-2, devices en Aura.",
   "playlistInterval": "Vernieuw interval voor afspeellijstinformatie. (in minuten, aanbevolen 15, 0 = uitgeschakeld)",
   "playlistIntervalHelp": "Aanbevolen waarde is 15 minuten",
   "playlistIntervalLabel": "Afspeellijstinterval",
@@ -40,5 +41,7 @@
   "sendLabel": "Kopieer hier de link uit een ander venster. Begint met \"http://127.0.0.1/?code=...\" en druk op \"Verzenden\"",
   "statusInterval": "Vernieuw interval voor statusinformatie. (in seconden, aanbevolen 10, 0 = uitgeschakeld). Alleen vereist als u Spotify op apparaten anders dan de adapter beheert.",
   "statusIntervalHelp": "Aanbevolen waarde is 10 seconden",
-  "statusIntervalLabel": "Statusinterval"
+  "statusIntervalLabel": "Statusinterval",
+  "tabPlayer": "Speler",
+  "tabSettings": "Instellingen"
 }
