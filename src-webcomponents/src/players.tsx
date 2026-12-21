@@ -1,5 +1,5 @@
 /** The player itself in its sizes: bar, card, tile, over the whole height, and the small one of the phone */
-import type { JSX } from 'react';
+import { useRef, type HTMLAttributes, type JSX, type SyntheticEvent } from 'react';
 
 import { useApp } from './context';
 import {
@@ -15,6 +15,35 @@ import {
     Transport,
     Volume,
 } from './controls';
+
+/** Buttons, sliders and links do what they are for, also if the finger misses the thin line of the position */
+function isControl(event: SyntheticEvent): boolean {
+    return event.target instanceof Element && !!event.target.closest('button, input, .link, .progress');
+}
+
+/**
+ * The small layouts have no room for the library: a click anywhere beside the controls opens the app
+ *
+ * @param active false: nothing to open, or the bar is part of the app
+ */
+function useTap(active: boolean): Pick<HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onClick'> {
+    const { open } = useApp();
+    const onControl = useRef(false);
+    if (!active) {
+        return {};
+    }
+    return {
+        onPointerDown: event => {
+            onControl.current = isControl(event);
+        },
+        onClick: event => {
+            // a slider let go beside it clicks what lies around it
+            if (!onControl.current && !isControl(event)) {
+                open({ type: 'home' });
+            }
+        },
+    };
+}
 
 /** Buttons that open queue and library */
 function PanelButtons({ library }: { library?: boolean }): JSX.Element {
@@ -45,12 +74,17 @@ function PanelButtons({ library }: { library?: boolean }): JSX.Element {
 export function Bar({ inApp }: { inApp?: boolean }): JSX.Element {
     const { player, open, shown } = useApp();
     const { image, uri } = player.values;
+    const canTap = shown.browse && !inApp;
+    const tap = useTap(canTap);
     return (
-        <div className="player bar">
+        <div
+            className={`player bar${canTap ? ' tap' : ''}`}
+            {...tap}
+        >
             <div className="left">
                 <Cover
                     image={image}
-                    onClick={shown.browse ? () => open({ type: inApp ? 'now' : 'home' }) : undefined}
+                    onClick={shown.browse && inApp ? () => open({ type: 'now' }) : undefined}
                 />
                 <TrackInfo />
                 <LikeButton uri={uri} />
@@ -71,15 +105,16 @@ export function Bar({ inApp }: { inApp?: boolean }): JSX.Element {
 
 /** The cover on the left, or above in a tile */
 export function Card({ tile }: { tile?: boolean }): JSX.Element {
-    const { player, open, shown } = useApp();
+    const { player, shown } = useApp();
     const { image, uri } = player.values;
+    const tap = useTap(shown.browse);
     return (
-        <div className={`player ${tile ? 'tile' : 'card'}`}>
+        <div
+            className={`player ${tile ? 'tile' : 'card'}${shown.browse ? ' tap' : ''}`}
+            {...tap}
+        >
             <div className="art">
-                <Cover
-                    image={image}
-                    onClick={shown.browse ? () => open({ type: 'home' }) : undefined}
-                />
+                <Cover image={image} />
             </div>
             <div className="side">
                 <div className="title-row">

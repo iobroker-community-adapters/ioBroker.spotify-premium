@@ -194,7 +194,9 @@ export function App(props: AppProps): JSX.Element {
     const { api, lang, shown, editMode, onCommand, onDialog, onClose, background, device: preferred } = props;
     const ref = useRef<HTMLDivElement>(null);
     const size = useBoxSize(ref);
-    const kind = size ? getLayout(size.width, size.height, props.layout, shown.browse) : null;
+    const fitting = size ? getLayout(size.width, size.height, props.layout, shown.browse) : null;
+    // a dialog is opened for its pages, also if it is low, as on a phone held sideways
+    const kind = fitting && onClose && fitting !== 'app' ? 'phone' : fitting;
     const hasPages = kind === 'app' || kind === 'phone';
     const wide = !!size && size.width >= 1080;
 

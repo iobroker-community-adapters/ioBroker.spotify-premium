@@ -59,7 +59,8 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .spotify.edit { pointer-events: none; }
 
 .icon { display: block; width: 1em; height: 1em; flex: none; }
-.link { cursor: pointer; }
+.link, .tap { cursor: pointer; }
+.tap .progress { cursor: default; }
 .link:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 input:focus-visible { outline-offset: 4px; }

@@ -124,7 +124,8 @@ The layout follows the size of the element, or choose one in the settings:
 | `app`   | the desktop app: library, pages, search, current track or queue or devices on the right, the player at the bottom |
 
 - Playlists, albums, artists, podcasts, liked songs, recently played and your top songs and artists; search with filters;
-  queue; like and save; add to queue; move the playback to another device. The small layouts open these in a dialog.
+  queue; like and save; add to queue; move the playback to another device. The small layouts open these in a dialog:
+  click anywhere beside the buttons and sliders.
 - If no device is active, the player asks for one, or plays on the *preferred device* of its settings.
 - The background has the color of the cover, is dark, or is transparent with the text color of the host.
 - Library and likes need new permissions: if you authorized the adapter with version 3.3.1 or older, authorize it again in
@@ -198,6 +199,7 @@ Click for the widget source.
 - (GermanBluefox) Commands and messages overtake the requests of the polling, so they no longer wait for them
 - (GermanBluefox) Fixed: after an expired token or "too many requests" the queue of the requests could wait for itself, and the adapter sent nothing more until its restart
 - (GermanBluefox) Fixed: a volume of 0 was shown as 100
+- (GermanBluefox) Packages have been updated
 
 ### 3.3.1 (2026-11-20)
 - (GermanBluefox) Code formatting fixed: 3.3.0 failed the lint check and was not published, this version has the same changes
