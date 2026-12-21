@@ -1,5 +1,6 @@
 import axios, { type AxiosRequestConfig } from 'axios';
-import { lookup } from 'dns-lookup-cache';
+import { lookup as cachedLookup } from 'dns-lookup-cache';
+import { lookup as systemLookup } from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import querystring from 'node:querystring';
@@ -11,6 +12,7 @@ import { isEmpty, removeNameSpace } from './lib/utils';
 import { COMMANDS, helpText } from './lib/help';
 import { RequestQueue } from './lib/requestQueue';
 import { TtlCache } from './lib/ttlCache';
+import { isTransientNetworkError, lookupWithFallback } from './lib/network';
 import {
     contentRequests,
     isBrowseEndpoint,
@@ -456,53 +458,6 @@ const TOKEN_REFRESH_RETRY_DELAY_MS = 60 * 1000; // Retry quickly on transient ne
 const PLAYLIST_NOT_ACCESSIBLE = '403 playlist not accessible'; // 403 on /v1/playlists/{id}/items
 const REAUTHORIZATION_REQUIRED = 'reauthorization required'; // refresh token expired or revoked (invalid_grant)
 
-function getErrorMessage(error: any): string {
-    if (!error) {
-        return '';
-    }
-    if (typeof error === 'string') {
-        return error;
-    }
-    if (error.message) {
-        return error.message;
-    }
-    return `${error}`;
-}
-
-function isTransientNetworkError(error: any): boolean {
-    if (!error) {
-        return false;
-    }
-
-    const code = error.code || error.cause?.code;
-    const message = getErrorMessage(error).toUpperCase();
-    const transientCodes = new Set([
-        'EAI_AGAIN',
-        'ECONNREFUSED',
-        'ECONNRESET',
-        'ETIMEDOUT',
-        'ENOTFOUND',
-        'EHOSTUNREACH',
-        'ENETUNREACH',
-    ]);
-
-    if (code && transientCodes.has(code)) {
-        return true;
-    }
-
-    return (
-        message.includes('EAI_AGAIN') ||
-        message.includes('ECONNREFUSED') ||
-        message.includes('ECONNRESET') ||
-        message.includes('ETIMEDOUT') ||
-        message.includes('ENOTFOUND') ||
-        message.includes('EHOSTUNREACH') ||
-        message.includes('ENETUNREACH') ||
-        message.includes('SOCKET HANG UP') ||
-        message.includes('TIMEOUT')
-    );
-}
-
 export class SpotifyPremiumAdapter extends Adapter {
     declare config: SpotifyPremiumAdapterConfig;
     private readonly application: {
@@ -568,6 +523,10 @@ export class SpotifyPremiumAdapter extends Adapter {
     private tooManyRequests = false;
     private refreshTokenInFlight: Promise<AccessTokens> | null = null;
     private requestQueue: RequestQueue = new RequestQueue(this);
+    // DNS caching; the resolver of the system answers when the cache fails (e.g. the DNS server refuses IPv6 questions)
+    private readonly dnsLookup = lookupWithFallback(cachedLookup, systemLookup, (hostname, error) =>
+        this.log.debug(`DNS cache failed for ${hostname} (${error.message}), the system resolves it`),
+    );
     /** When the last command (play, next, volume, ...) was sent to Spotify */
     private lastCommandTs = 0;
     /** Answers for the messages getLibrary, getContent and getQueue */
@@ -996,7 +955,7 @@ export class SpotifyPremiumAdapter extends Adapter {
         const options: AxiosRequestConfig = {
             url: this.application.baseUrl + endpoint,
             method,
-            lookup: lookup as unknown as AxiosRequestConfig['lookup'], // DNS caching
+            lookup: this.dnsLookup as unknown as AxiosRequestConfig['lookup'], // DNS caching
             headers: {
                 Authorization: `Bearer ${this.application.token}`,
             },
