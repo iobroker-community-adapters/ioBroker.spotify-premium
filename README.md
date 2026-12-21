@@ -93,7 +93,7 @@ answers; an error answers `{error, reason}`.
 - `getContent`: the tracks of a playlist or an album, the episodes of a show, the albums and some songs of an artist.
   Spotify shows the tracks only of playlists you own or work on; others answer `restricted: true` and can still be played.
 - `isSaved` and `setSaved`: like a song, save an album or a show, follow an artist, or undo it with `saved: false`.
-- `getLibrary`, `isSaved` and `setSaved` need permissions the adapter asks for since the version after 3.3.1. If you
+- `getLibrary`, `isSaved` and `setSaved` need permissions the adapter asks for since version 3.4.0. If you
   authorized it before, authorize it again in the settings of the instance; until then they answer the reason
   `INSUFFICIENT_SCOPE`.
 
