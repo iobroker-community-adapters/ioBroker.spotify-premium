@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SpotifyPremiumAdapter = void 0;
 const axios_1 = __importDefault(require("axios"));
 const dns_lookup_cache_1 = require("dns-lookup-cache");
+const node_dns_1 = require("node:dns");
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
 const node_querystring_1 = __importDefault(require("node:querystring"));
@@ -15,6 +16,7 @@ const utils_1 = require("./lib/utils");
 const help_1 = require("./lib/help");
 const requestQueue_1 = require("./lib/requestQueue");
 const ttlCache_1 = require("./lib/ttlCache");
+const network_1 = require("./lib/network");
 const browse_1 = require("./lib/browse");
 const messages_1 = require("./lib/messages");
 const TOKEN_REFRESH_SKEW_MS = 10 * 60 * 1000; // Refresh 10 minutes before expiry
@@ -22,46 +24,6 @@ const TOKEN_REFRESH_MIN_DELAY_MS = 30 * 1000; // Avoid immediate refresh loops
 const TOKEN_REFRESH_RETRY_DELAY_MS = 60 * 1000; // Retry quickly on transient network failures
 const PLAYLIST_NOT_ACCESSIBLE = '403 playlist not accessible'; // 403 on /v1/playlists/{id}/items
 const REAUTHORIZATION_REQUIRED = 'reauthorization required'; // refresh token expired or revoked (invalid_grant)
-function getErrorMessage(error) {
-    if (!error) {
-        return '';
-    }
-    if (typeof error === 'string') {
-        return error;
-    }
-    if (error.message) {
-        return error.message;
-    }
-    return `${error}`;
-}
-function isTransientNetworkError(error) {
-    if (!error) {
-        return false;
-    }
-    const code = error.code || error.cause?.code;
-    const message = getErrorMessage(error).toUpperCase();
-    const transientCodes = new Set([
-        'EAI_AGAIN',
-        'ECONNREFUSED',
-        'ECONNRESET',
-        'ETIMEDOUT',
-        'ENOTFOUND',
-        'EHOSTUNREACH',
-        'ENETUNREACH',
-    ]);
-    if (code && transientCodes.has(code)) {
-        return true;
-    }
-    return (message.includes('EAI_AGAIN') ||
-        message.includes('ECONNREFUSED') ||
-        message.includes('ECONNRESET') ||
-        message.includes('ETIMEDOUT') ||
-        message.includes('ENOTFOUND') ||
-        message.includes('EHOSTUNREACH') ||
-        message.includes('ENETUNREACH') ||
-        message.includes('SOCKET HANG UP') ||
-        message.includes('TIMEOUT'));
-}
 class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
     application = {
         userId: '',
@@ -101,6 +63,8 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
     tooManyRequests = false;
     refreshTokenInFlight = null;
     requestQueue = new requestQueue_1.RequestQueue(this);
+    // DNS caching; the resolver of the system answers when the cache fails (e.g. the DNS server refuses IPv6 questions)
+    dnsLookup = (0, network_1.lookupWithFallback)(dns_lookup_cache_1.lookup, node_dns_1.lookup, (hostname, error) => this.log.debug(`DNS cache failed for ${hostname} (${error.message}), the system resolves it`));
     /** When the last command (play, next, volume, ...) was sent to Spotify */
     lastCommandTs = 0;
     /** Answers for the messages getLibrary, getContent and getQueue */
@@ -425,7 +389,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
                     return;
                 }
                 this.log.error(`Proactive token refresh failed: ${err}`);
-                if (isTransientNetworkError(err)) {
+                if ((0, network_1.isTransientNetworkError)(err)) {
                     this.log.warn(`Proactive token refresh failed due temporary network issue; retrying in ${Math.round(TOKEN_REFRESH_RETRY_DELAY_MS / 1000)}s`);
                     if (this.application.tokenRefreshTimer) {
                         this.clearTimeout(this.application.tokenRefreshTimer);
@@ -474,7 +438,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         const options = {
             url: this.application.baseUrl + endpoint,
             method,
-            lookup: dns_lookup_cache_1.lookup, // DNS caching
+            lookup: this.dnsLookup, // DNS caching
             headers: {
                 Authorization: `Bearer ${this.application.token}`,
             },
@@ -701,7 +665,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             }
             // Network error (no response from server) - DNS, timeout, connection refused, etc.
             this.log.error(`network request error on ${endpoint}: ${error.message}`);
-            if (isTransientNetworkError(error)) {
+            if ((0, network_1.isTransientNetworkError)(error)) {
                 throw new Error('503');
             }
             throw error;

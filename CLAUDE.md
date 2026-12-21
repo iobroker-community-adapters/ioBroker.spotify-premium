@@ -35,6 +35,9 @@ No build step needed — `main.ts` runs directly.
   component: endpoints, scopes, answers without markup of Spotify. Handlers in `main.ts` (`readQueue`, `readLibrary`,
   `readContent`, `readSaved`, `writeSaved`), cached with **src/lib/ttlCache.ts**; a missing scope answers
   `INSUFFICIENT_SCOPE` and never disconnects the instance. The scopes are in `admin/jsonConfig.json`.
+- **src/lib/network.ts** — `isTransientNetworkError()` (every request without an answer of the server counts, the polling
+  goes on) and `lookupWithFallback()`: dns-lookup-cache fails if the DNS server refuses one of A/AAAA (e.g. ENOTIMP),
+  then the resolver of the system answers. Tested in `test/testNetworkErrorDetection.js`.
 - **src/lib/requestQueue.ts** — one request at a time to the Web API; interactive ones (commands, messages) overtake the
   polling. A retry inside a running request must call `sendRequestDirect`, never the queue (it would wait for itself).
 - **src-webcomponents/** — `<iob-spotify-player>` (React from the host, `@iobroker/web-components`), an own package with
