@@ -4,6 +4,7 @@ const ioPackage = require('../io-package.json');
 const {
     buildSearchQuery,
     cleanDeviceId,
+    deviceStateId,
     findDevice,
     messageError,
     normalizeDevices,
@@ -13,6 +14,7 @@ const {
     searchParams,
     searchTypes,
     spotifyError,
+    withDeviceIdFallback,
 } = require('../build/lib/messages');
 const { COMMANDS, helpText } = require('../build/lib/help');
 
@@ -175,9 +177,20 @@ describe('messages: devices', () => {
         ],
     });
 
-    it('cleans the ids of Echo devices', () => {
+    // multi-room groups of Amazon Echo: the ids differ only in the suffix
+    const groups = active =>
+        normalizeDevices({
+            devices: ['Erdgeschoss', 'Obergeschoss', 'Überall'].map((name, i) => ({
+                id: `abc_amzn_${i + 1}`,
+                name,
+                type: 'Speaker',
+                is_active: name === active,
+            })),
+        });
+
+    it('keeps the full ids of Echo devices', () => {
         expect(cleanDeviceId('abc_amzn_12')).to.equal('abc');
-        expect(devices.map(d => d.id)).to.deep.equal(['abc', 'def', 'ghi']);
+        expect(devices.map(d => d.id)).to.deep.equal(['abc_amzn_1', 'def', 'ghi']);
         expect(devices[1]).to.deep.equal({
             id: 'def',
             name: 'Wohnzimmer TV',
@@ -198,6 +211,73 @@ describe('messages: devices', () => {
         expect(findDevice(devices, 'wohnzimmer')).to.equal(null);
         expect(findDevice(devices, 'Bad')).to.equal(null);
         expect(findDevice(devices, '')).to.equal(null);
+    });
+
+    it('distinguishes Echo groups with the same short id', () => {
+        const list = groups('Obergeschoss');
+        expect(list.map(d => d.id)).to.deep.equal(['abc_amzn_1', 'abc_amzn_2', 'abc_amzn_3']);
+        for (const group of list) {
+            expect(findDevice(list, group.id)).to.equal(group);
+            expect(findDevice(list, group.name)).to.equal(group);
+        }
+    });
+
+    it('still finds a device by the short id', () => {
+        expect(findDevice(devices, 'abc').id).to.equal('abc_amzn_1');
+        // several groups: the active one, else the first one
+        expect(findDevice(groups('Obergeschoss'), 'abc').id).to.equal('abc_amzn_2');
+        expect(findDevice(groups(), 'abc').id).to.equal('abc_amzn_1');
+    });
+
+    it('names the states with the full id only if the short one is not unique', () => {
+        const none = () => false;
+        expect(deviceStateId('abc_amzn_1', ['abc_amzn_1', 'def'], none)).to.equal('abc');
+        expect(deviceStateId('abc_amzn_1', ['abc_amzn_1', 'abc_amzn_2'], none)).to.equal('abc_amzn_1');
+        expect(deviceStateId('abc_amzn_2', ['abc_amzn_1', 'abc_amzn_2'], none)).to.equal('abc_amzn_2');
+        expect(deviceStateId('abc_amzn_1', ['abc_amzn_1', 'abc'], none)).to.equal('abc_amzn_1');
+        expect(deviceStateId('def', ['abc_amzn_1', 'def'], none)).to.equal('def');
+        // only one group is online, but it already has its own states
+        expect(deviceStateId('abc_amzn_1', ['abc_amzn_1'], id => id === 'abc_amzn_1')).to.equal('abc_amzn_1');
+    });
+
+    /**
+     * Send a command to a Spotify that rejects some ids
+     *
+     * @param {string} id the id of the device
+     * @param {Record<string, number>} rejected HTTP status by rejected id
+     * @returns {Promise<{ sent: string[], result?: string, status?: number }>} the ids that were sent and the outcome
+     */
+    async function sendTo(id, rejected) {
+        const sent = [];
+        try {
+            const result = await withDeviceIdFallback(id, async deviceId => {
+                sent.push(deviceId);
+                if (rejected[deviceId]) {
+                    throw spotifyError(rejected[deviceId], {});
+                }
+                return 'ok';
+            });
+            return { sent, result };
+        } catch (err) {
+            return { sent, status: err.status };
+        }
+    }
+
+    it('repeats a command once with the short id if Spotify does not know the full one', async () => {
+        expect(await sendTo('abc_amzn_1', {})).to.deep.equal({ sent: ['abc_amzn_1'], result: 'ok' });
+        expect(await sendTo('abc_amzn_1', { abc_amzn_1: 404 })).to.deep.equal({
+            sent: ['abc_amzn_1', 'abc'],
+            result: 'ok',
+        });
+        expect(await sendTo('abc_amzn_1', { abc_amzn_1: 404, abc: 404 })).to.deep.equal({
+            sent: ['abc_amzn_1', 'abc'],
+            status: 404,
+        });
+    });
+
+    it('does not repeat a command for other ids and other errors', async () => {
+        expect(await sendTo('def', { def: 404 })).to.deep.equal({ sent: ['def'], status: 404 });
+        expect(await sendTo('abc_amzn_1', { abc_amzn_1: 403 })).to.deep.equal({ sent: ['abc_amzn_1'], status: 403 });
     });
 });
 
