@@ -7,6 +7,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SEARCH_LIMIT_DEFAULT = exports.SEARCH_LIMIT_MAX = exports.SEARCH_TYPES = void 0;
 exports.spotifyError = spotifyError;
 exports.cleanDeviceId = cleanDeviceId;
+exports.withDeviceIdFallback = withDeviceIdFallback;
+exports.deviceStateId = deviceStateId;
 exports.searchTypes = searchTypes;
 exports.buildSearchQuery = buildSearchQuery;
 exports.searchParams = searchParams;
@@ -56,13 +58,48 @@ function spotifyError(status, body) {
     return error;
 }
 /**
- * Remove the suffixes of Amazon Echo (_amzn_1, _amzn_2, ...) from a device id: Spotify reports them but rejects them in
- * playback commands.
+ * Remove the suffixes of Amazon Echo (_amzn_1, _amzn_2, ...) from a device id. Several multi-room groups can differ only
+ * in the suffix, so playback commands use the full id; the short one is for the names of the states and for the case
+ * that Spotify rejects the full id.
  *
  * @param id device id
  */
 function cleanDeviceId(id) {
     return (id || '').replace(/_amzn_\d+$/, '');
+}
+/**
+ * Send a command with the full id of a device. If Spotify answers 404 and the id has a suffix of Amazon Echo, send it
+ * once more with the short id.
+ *
+ * @param id device id as Spotify reports it
+ * @param send sends the command for the given id
+ */
+async function withDeviceIdFallback(id, send) {
+    try {
+        return await send(id);
+    }
+    catch (err) {
+        const shortId = cleanDeviceId(id);
+        if (err?.status !== 404 || shortId === id) {
+            throw err;
+        }
+        return send(shortId);
+    }
+}
+/**
+ * The id that names the states of a device: the short one, or the full one if several devices share the short one or
+ * the device already has states below the full one.
+ *
+ * @param id device id as Spotify reports it
+ * @param ids the ids of all devices in the list
+ * @param hasStates tells if there are already states below this id
+ */
+function deviceStateId(id, ids, hasStates) {
+    const shortId = cleanDeviceId(id);
+    if (shortId === id || hasStates(id)) {
+        return id;
+    }
+    return ids.some(other => other !== id && cleanDeviceId(other) === shortId) ? id : shortId;
 }
 function text(value) {
     if (typeof value === 'number') {
@@ -403,7 +440,7 @@ function normalizeDevices(data) {
     return list
         .filter((d) => d && typeof d === 'object' && d.id)
         .map((d) => ({
-        id: cleanDeviceId(String(d.id)),
+        id: String(d.id),
         name: text(d.name),
         type: text(d.type),
         isActive: !!d.is_active,
@@ -426,8 +463,8 @@ function fold(value) {
         .trim();
 }
 /**
- * Find a device by its id or name: the id, then the name exactly (case and accents do not count), then the only device
- * whose name contains the text.
+ * Find a device by its id or name: the id, then the id without the suffix of Amazon Echo, then the name exactly (case
+ * and accents do not count), then the only device whose name contains the text.
  *
  * @param devices the known devices
  * @param wanted id or name
@@ -437,10 +474,15 @@ function findDevice(devices, wanted) {
     if (!value) {
         return null;
     }
-    const id = cleanDeviceId(value);
-    const byId = devices.find(d => d.id === id);
+    const byId = devices.find(d => d.id === value);
     if (byId) {
         return byId;
+    }
+    // old scripts and settings have the short id or another suffix
+    const shortId = cleanDeviceId(value);
+    const byShortId = devices.filter(d => cleanDeviceId(d.id) === shortId);
+    if (byShortId.length) {
+        return byShortId.find(d => d.isActive) || byShortId[0];
     }
     const name = fold(value);
     if (!name) {

@@ -345,6 +345,7 @@ export default class Cache {
         }
         this.adapter.log.debug(`delete object: ${id}`);
         path.obj = undefined;
+        path.state = undefined;
         return this.adapter.delObjectAsync(id);
     }
 

@@ -115,7 +115,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
                 this.cache.on('getDevices', () => this.listenOnGetDevices());
                 this.cache.on(['playlists.playlistList', 'playlists.playlistListIds', 'playlists.playlistListString'], () => this.listenOnHtmlPlaylists());
                 this.cache.on(['player.playlist.trackList', 'player.playlist.trackListArray'], () => this.listenOnHtmlTracklist());
-                this.cache.on(['devices.deviceList', 'devices.deviceListIds', 'devices.availableDeviceListString'], () => this.listenOnHtmlDevices());
+                this.cache.on(['devices.deviceList', 'devices.availableDeviceListIds', 'devices.availableDeviceListString'], () => this.listenOnHtmlDevices());
                 void this.cache.init().then(() => this.main());
             },
             unload: callback => {
@@ -799,7 +799,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
     }
     async createPlaybackInfo(data) {
         data ||= {};
-        const deviceId = this.cleanDeviceId(data.device?.id || '');
+        const deviceId = data.device?.id || '';
         const isDeviceActive = data.device?.is_active || false;
         const isDeviceRestricted = data.device?.is_restricted || false;
         const deviceName = data.device?.name || '';
@@ -901,7 +901,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
                 key = (0, utils_1.removeNameSpace)(key);
                 let name;
                 if (deviceId != null) {
-                    name = this.shrinkStateName(deviceId);
+                    name = this.getDeviceKey(deviceId);
                 }
                 else {
                     name = this.shrinkStateName(deviceName);
@@ -1367,19 +1367,28 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         }
     }
     /**
-     * Strip Amazon Echo suffixes (_amzn_1, _amzn_2, etc.) from Spotify device IDs.
-     * The Spotify API returns these suffixes for Echo devices but rejects them in playback commands.
+     * The name of a device below `devices`: its id without the suffix of Amazon Echo, as long as this is unique
      *
-     * @param id device id as Spotify reports it
+     * @param deviceId device id as Spotify reports it
+     * @param devices the device list of Spotify
      */
-    cleanDeviceId(id) {
-        return (0, messages_1.cleanDeviceId)(id);
+    getDeviceKey(deviceId, devices = []) {
+        const id = (0, messages_1.deviceStateId)(deviceId, devices.map(d => d.id), fullId => !!this.cache.getObj(`devices.${this.shrinkStateName(fullId)}`));
+        return this.shrinkStateName(id);
     }
     getSelectedDevice(deviceData) {
-        if (deviceData.lastSelectDeviceId === '') {
-            return this.cleanDeviceId(deviceData.lastActiveDeviceId);
-        }
-        return this.cleanDeviceId(deviceData.lastSelectDeviceId);
+        return deviceData.lastSelectDeviceId || deviceData.lastActiveDeviceId;
+    }
+    /**
+     * Send a player command to a device
+     *
+     * @param command play, pause, next or previous
+     * @param method PUT or POST
+     * @param sendBody JSON text or empty
+     * @param deviceId device id as Spotify reports it, default is the selected device
+     */
+    sendDeviceCommand(command, method, sendBody = '', deviceId = this.getSelectedDevice(this.deviceData)) {
+        return (0, messages_1.withDeviceIdFallback)(deviceId, id => this.sendRequest(`/v1/me/player/${command}?${node_querystring_1.default.stringify({ device_id: id })}`, method, sendBody, true));
     }
     cleanState(str) {
         str = str.replace(/:/g, ' ');
@@ -1503,7 +1512,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             let found = false;
             if (addedList) {
                 for (let i = 0; i < addedList.length; i++) {
-                    if (key.startsWith(addedList[i])) {
+                    if (key.startsWith(`${addedList[i]}.`)) {
                         found = true;
                         break;
                     }
@@ -1511,6 +1520,13 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             }
             if (!found && key.endsWith('.isAvailable')) {
                 return this.cache.setValue(key, false);
+            }
+            // the groups of an Echo have their own states now: the ones they shared are not active any more
+            if (!found && key.endsWith('.isActive')) {
+                const sharedPrefix = `${key.slice(0, key.lastIndexOf('.'))}_amzn_`;
+                if (addedList?.some(prefix => prefix.startsWith(sharedPrefix))) {
+                    return this.cache.setValue(key, false);
+                }
             }
         };
         return Promise.all(keys.map(fn).filter((p) => p !== undefined));
@@ -1523,7 +1539,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             let found = false;
             if (addedList) {
                 for (let i = 0; i < addedList.length; i++) {
-                    if (key.startsWith(addedList[i])) {
+                    if (key.startsWith(`${addedList[i]}.`)) {
                         found = true;
                         break;
                     }
@@ -1560,7 +1576,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         }
         const addedList = [];
         const fn = async (device) => {
-            const deviceId = this.cleanDeviceId(this.loadOrDefault(device, 'id', ''));
+            const deviceId = this.loadOrDefault(device, 'id', '') || '';
             device.id = deviceId;
             const deviceName = this.loadOrDefault(device, 'name', '');
             if ((0, utils_1.isEmpty)(deviceName)) {
@@ -1569,7 +1585,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             }
             let name;
             if (deviceId != null) {
-                name = this.shrinkStateName(deviceId);
+                name = this.getDeviceKey(deviceId, data.devices);
             }
             else {
                 name = this.shrinkStateName(deviceName);
@@ -2233,12 +2249,8 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             return;
         }
         this.deviceData.lastSelectDeviceId = lastDeviceId.val;
-        const send = {
-            device_ids: [this.cleanDeviceId(this.deviceData.lastSelectDeviceId)],
-            play: true,
-        };
         try {
-            const response = await this.sendRequest('/v1/me/player', 'PUT', JSON.stringify(send), true);
+            const response = await (0, messages_1.withDeviceIdFallback)(this.deviceData.lastSelectDeviceId, id => this.sendRequest('/v1/me/player', 'PUT', JSON.stringify({ device_ids: [id], play: true }), true));
             this.log.debug(`listenOnUseForPlayback response: ${JSON.stringify(response)}`);
             this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000);
         }
@@ -2278,15 +2290,13 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         }
     }
     async listenOnPlayUri(obj) {
-        const query = {
-            device_id: this.getSelectedDevice(this.deviceData),
-        };
+        let deviceId = this.getSelectedDevice(this.deviceData);
         let command;
         if (typeof obj.state.val === 'string' && obj.state.val && obj.state.val.startsWith('{')) {
             try {
                 command = JSON.parse(obj.state.val);
                 if (command.device_id) {
-                    query.device_id = command.device_id;
+                    deviceId = command.device_id;
                     delete command.device_id;
                 }
             }
@@ -2299,7 +2309,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
             command = obj.state.val;
             if (command.device_id) {
-                query.device_id = command.device_id;
+                deviceId = command.device_id;
                 delete obj.state.val.device_id;
             }
         }
@@ -2310,7 +2320,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
                 : { context_uri: obj.state.val };
         }
         try {
-            await this.sendRequest(`/v1/me/player/play?${node_querystring_1.default.stringify(query)}`, 'PUT', command ? JSON.stringify(command) : '', true);
+            await this.sendDeviceCommand('play', 'PUT', command ? JSON.stringify(command) : '', deviceId);
         }
         catch (err) {
             this.log.error(`could not execute command: ${err}`);
@@ -2318,27 +2328,21 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000);
     }
     listenOnPlay() {
-        const query = {
-            device_id: this.getSelectedDevice(this.deviceData),
-        };
         this.log.debug(this.getSelectedDevice(this.deviceData));
         if (this.application.statusInternalTimer) {
             this.clearTimeout(this.application.statusInternalTimer);
             this.application.statusInternalTimer = undefined;
         }
-        void this.sendRequest(`/v1/me/player/play?${node_querystring_1.default.stringify(query)}`, 'PUT', '', true)
+        void this.sendDeviceCommand('play', 'PUT')
             .catch(err => this.log.error(`could not execute command: ${err}`))
             .then(() => this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000));
     }
     listenOnPause() {
-        const query = {
-            device_id: this.getSelectedDevice(this.deviceData),
-        };
         if (this.application.statusInternalTimer) {
             this.clearTimeout(this.application.statusInternalTimer);
             this.application.statusInternalTimer = undefined;
         }
-        void this.sendRequest(`/v1/me/player/pause?${node_querystring_1.default.stringify(query)}`, 'PUT', '', true)
+        void this.sendDeviceCommand('pause', 'PUT')
             .catch(err => this.log.error(`could not execute command: ${err}`))
             .then(() => this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000));
     }
@@ -2351,26 +2355,20 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         }
     }
     listenOnSkipPlus() {
-        const query = {
-            device_id: this.getSelectedDevice(this.deviceData),
-        };
         if (this.application.statusInternalTimer) {
             this.clearTimeout(this.application.statusInternalTimer);
             this.application.statusInternalTimer = undefined;
         }
-        void this.sendRequest(`/v1/me/player/next?${node_querystring_1.default.stringify(query)}`, 'POST', '', true)
+        void this.sendDeviceCommand('next', 'POST')
             .catch(err => this.log.error(`could not execute command: ${err}`))
             .then(() => this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000));
     }
     listenOnSkipMinus() {
-        const query = {
-            device_id: this.getSelectedDevice(this.deviceData),
-        };
         if (this.application.statusInternalTimer) {
             this.clearTimeout(this.application.statusInternalTimer);
             this.application.statusInternalTimer = undefined;
         }
-        void this.sendRequest(`/v1/me/player/previous?${node_querystring_1.default.stringify(query)}`, 'POST', '', true)
+        void this.sendDeviceCommand('previous', 'POST')
             .catch(err => this.log.error(`could not execute command: ${err}`))
             .then(() => this.setTimeout(() => !this.stopped && this.pollStatusApi(), 1000));
     }
@@ -2648,7 +2646,6 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
      */
     async fetchDevices() {
         const data = await this.sendRequest('/v1/me/player/devices', 'GET', '', false, true);
-        // before reloadDevices(): it changes the ids in data
         const devices = (0, messages_1.normalizeDevices)(data);
         this.reloadDevices(data).catch(e => this.log.debug(`Cannot update the device states: ${e}`));
         return devices;
@@ -2836,26 +2833,30 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
             }
         }
         const deviceId = device ? device.id : this.getSelectedDevice(this.deviceData);
-        const endpoint = `/v1/me/player/play${deviceId ? `?${node_querystring_1.default.stringify({ device_id: deviceId })}` : ''}`;
         const body = Object.keys(parsed.body).length ? JSON.stringify(parsed.body) : '';
         if (this.application.statusInternalTimer) {
             this.clearTimeout(this.application.statusInternalTimer);
             this.application.statusInternalTimer = undefined;
         }
-        try {
-            await this.sendRequest(endpoint, 'PUT', body, true);
-        }
-        catch (err) {
-            if (!device || err?.status !== 404) {
-                throw err;
+        const play = async (id) => {
+            const endpoint = `/v1/me/player/play${id ? `?${node_querystring_1.default.stringify({ device_id: id })}` : ''}`;
+            try {
+                await this.sendRequest(endpoint, 'PUT', body, true);
             }
-            // A device that did not play for a while (e.g. an Echo) often refuses play with 404 until the playback
-            // is transferred to it
-            this.log.debug(`"${device.name}" refused to play (${err.detail || err.message}), transferring the playback first`);
-            await this.sendRequest('/v1/me/player', 'PUT', JSON.stringify({ device_ids: [device.id], play: false }), true);
-            await this.delay(1000);
-            await this.sendRequest(endpoint, 'PUT', body, true);
-        }
+            catch (err) {
+                if (!device || err?.status !== 404) {
+                    throw err;
+                }
+                // A device that did not play for a while (e.g. an Echo) often refuses play with 404 until the playback
+                // is transferred to it
+                this.log.debug(`"${device.name}" refused to play (${err.detail || err.message}), transferring the playback first`);
+                await this.sendRequest('/v1/me/player', 'PUT', JSON.stringify({ device_ids: [id], play: false }), true);
+                await this.delay(1000);
+                await this.sendRequest(endpoint, 'PUT', body, true);
+            }
+        };
+        // The short id comes last, when the transfer did not help either: another group could answer to it
+        await (0, messages_1.withDeviceIdFallback)(deviceId, play);
         if (device) {
             // the next play, pause, ... goes there too, like with devices.<key>.useForPlayback
             this.deviceData.lastSelectDeviceId = device.id;
@@ -2870,7 +2871,7 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
      */
     knownDevice(deviceId) {
         if (deviceId) {
-            const name = this.cache.getValue(`devices.${this.shrinkStateName(deviceId)}.name`)?.val;
+            const name = this.cache.getValue(`devices.${this.getDeviceKey(deviceId)}.name`)?.val;
             return { id: deviceId, name: typeof name === 'string' ? name : '' };
         }
         const id = this.cache.getValue('player.device.id')?.val;
@@ -3080,7 +3081,8 @@ class SpotifyPremiumAdapter extends adapter_core_1.Adapter {
         else {
             current = obj.val;
         }
-        obj = this.cache.getValue('devices.deviceListIds');
+        // the same devices in the same order as in availableDeviceListString
+        obj = this.cache.getValue('devices.availableDeviceListIds');
         if (!obj?.val) {
             await this.cache.setValue('html.devices', '');
             return;
