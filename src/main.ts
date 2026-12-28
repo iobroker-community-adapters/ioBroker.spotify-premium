@@ -739,6 +739,7 @@ export class SpotifyPremiumAdapter extends Adapter {
      * Ensures that the roles of existing states match the definitions in io-package.json.
      * This is needed after role changes so that existing installations get updated roles.
      * States added to io-package.json later (e.g. player.unreach) are created if they are missing.
+     * The same applies to channels, folders and devices (e.g. info); existing ones are not changed.
      */
     async syncInstanceObjectRoles(): Promise<void> {
         let ioPack: {
@@ -752,10 +753,24 @@ export class SpotifyPremiumAdapter extends Adapter {
         }
         const instanceObjects = ioPack.instanceObjects || [];
         for (const def of instanceObjects) {
+            const fullId = `${this.namespace}.${def._id}`;
+            if (def.type === 'channel' || def.type === 'folder' || def.type === 'device') {
+                try {
+                    if (!(await this.getObjectAsync(fullId))) {
+                        this.log.debug(`creating missing ${def.type} ${def._id}`);
+                        // The cache handles all objects as state objects
+                        const newObj = { ...def, native: def.native || {} } as ioBroker.StateObject;
+                        await this.setObjectNotExistsAsync(def._id, newObj);
+                        this.cache.setExternalObj(fullId, newObj);
+                    }
+                } catch (e) {
+                    this.log.debug(`Cannot create ${def.type} ${def._id}: ${e}`);
+                }
+                continue;
+            }
             if (def.type !== 'state' || !def.common?.role) {
                 continue;
             }
-            const fullId = `${this.namespace}.${def._id}`;
             try {
                 const obj = await this.getObjectAsync(fullId);
                 if (!obj) {
