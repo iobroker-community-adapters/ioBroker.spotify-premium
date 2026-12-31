@@ -191,6 +191,7 @@ Click for the widget source.
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
+- (copilot) Adapter requires node.js >= 22.22.2 now
 * (GermanBluefox) Fixed: Amazon Echo groups with the same base id can be selected individually. Such groups have their own states below `devices` now, named with the full id (#661)
 
 ### 3.4.1 (2026-12-21)
